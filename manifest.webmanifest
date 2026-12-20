@@ -1,0 +1,9 @@
+{
+  "name": "Carrega!",
+  "short_name": "Carrega!",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#16133A",
+  "theme_color": "#16133A",
+  "lang": "pt-PT"
+}
