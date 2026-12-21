@@ -119,3 +119,15 @@ input { font: inherit; }
 .mastro.caiu { opacity: .45; }
 .mastro.destaque .nome { color: var(--amarelo); }
 @media (prefers-reduced-motion: reduce) { .mastro .quem { transition: none; } }
+
+/* ---------- Baile e Risca e Rabisca ---------- */
+.baile { display: flex; align-items: center; gap: 2vw; }
+.disco { width: 9vw; height: 9vw; border-radius: 50%; flex: none;
+  background: radial-gradient(circle, var(--amarelo) 0 14%, #111 15% 22%, #2a2a2a 23% 100%); box-shadow: 0 0 0 .4vw var(--linha); }
+.disco.a-tocar { animation: girar 1.8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .disco.a-tocar { animation: none; } }
+.folha { background: #FFF6E0; border-radius: 1.2vw; height: 14vw; min-height: 150px; display: flex; align-items: center; justify-content: center; }
+.folha svg { height: 100%; width: auto; }
+.folha path { fill: none; stroke: #1A1830; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.folha p { color: #5A4E3A; }

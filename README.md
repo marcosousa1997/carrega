@@ -11,7 +11,8 @@ Concurso de festa para jogar em casa: a TV mostra as perguntas e cada telemóvel
 ## O que já tem
 
 - Rondas **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista** e a **Final do Pau de Sebo**.
-- Rondas doidas sorteadas por partida: **Diz que Diz**, **Desfolhada** e **Falta de Luz** (o Galo lê a pergunta em voz alta).
+- **Sardinha a Escaldar**, **Rifa** e o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`).
+- Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (o Galo lê a pergunta em voz alta).
 - Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, com os relógios acertados com o servidor, e não pela ordem de chegada.
 - 157 perguntas em 11 temas.
 

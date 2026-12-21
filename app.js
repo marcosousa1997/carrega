@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 3;
+const VERSAO = 4;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -25,6 +26,8 @@ const TIPOS = {
   partida: { nome: 'Partida', regra: 'Certo vale 200. Quem acertar mais depressa prega uma partida a alguém na pergunta seguinte: troca-lhe os botões ou tapa-lhe uma opção.' },
   a_olho: { nome: 'A Olho', regra: 'Perguntas de números. Escrevam um palpite: os três mais perto ganham 300, 200 e 100, e quem acertar em cheio leva 500.' },
   procissao: { nome: 'Procissão', regra: 'Ponham as 4 coisas pela ordem certa, tocando-lhes por ordem no telemóvel. Os certos ganham 500, 400, 300… pela rapidez.' },
+  baile: { nome: 'Baile', regra: 'A banda do palco toca um bocadinho de uma música. Quem a reconhecer carrega e escolhe qual é. Certo vale 200; errado tira 100.' },
+  risca: { nome: 'Risca e Rabisca', regra: 'O Galo vai desenhando traço a traço. Quem adivinhar carrega e escolhe o que é. Certo vale 200; errado tira 100.' },
   pau_de_sebo: { nome: 'Final do Pau de Sebo', regra: 'Os pontos viram altura no mastro. A cada pergunta todos escorregam, quem erra escorrega mais e quem cai sai. Ganha quem ficar mais alto!' },
 };
 const PREMIOS = ['um faqueiro', 'um galo de louça', 'um porco de peluche'];
@@ -238,7 +241,8 @@ function tvLobby() {
 }
 
 const ordenar = (lista) => [...lista].sort((a, b) => ((b.altura ?? -1) - (a.altura ?? -1)) || (b.pontos - a.pontos));
-const TODOS = (tipo) => tipo && tipo !== 'campainha';
+const CAMP = (tipo) => tipo === 'campainha' || tipo === 'baile' || tipo === 'risca';
+const TODOS = (tipo) => tipo && !CAMP(tipo);
 const PALAVRA_MS = 600;
 
 function palavrasDQD(texto, t) {
@@ -287,6 +291,9 @@ function fraseGalo() {
     if (e.tipo === 'desfolhada') return `As opções estão a cair. Agora vale ${valeDesfolhada(t)}.`;
     if (TODOS(e.tipo)) return `Já responderam ${e.respondidos || 0} de ${eleg}.`;
     if (e.respondente) return `${nomeDe(e.respondente)}, desembucha!`;
+    if (e.tipo === 'baile' && local.semMusica === sala.seq) return 'Esta música não quis tocar. Passamos à próxima!';
+    if (e.tipo === 'baile' && !e.ultimo_erro) return 'Música, maestro! Quem a conhecer, carrega!';
+    if (e.tipo === 'risca' && !e.ultimo_erro) return 'O que é que estou a desenhar? Quem souber, carrega!';
     if (e.ultimo_erro) return `Errado! ${nomeDe(e.ultimo_erro.jogador)} fica de fora. Mais alguém?`;
     return 'Quem souber, carrega!';
   }
@@ -373,7 +380,7 @@ function tvJogo() {
   }).join('');
 
   let lado = '';
-  if (e.tipo === 'campainha' && (e.ordem || []).length) {
+  if (CAMP(e.tipo) && (e.ordem || []).length) {
     lado = `<div class="cartao"><span class="rotulo">Ordem dos toques</span>
       ${e.ordem.slice(0, 5).map((o, i) => `<div class="linha-ordem"><span class="pos" style="color:${i ? 'var(--suave)' : 'var(--amarelo)'}">${i + 1}.º</span>
       <span class="nome">${esc(o.nome)}</span><span class="suave">${i ? '+' + ((o.ms - e.ordem[0].ms) / 1000).toFixed(3).replace('.', ',') : (o.ms / 1000).toFixed(3).replace('.', ',')} s</span></div>`).join('')}</div>`;
@@ -426,6 +433,8 @@ function tvJogo() {
     lado += `<div class="cartao"><span class="rotulo">Partida em curso</span><span>${esc(nomeDe(e.partida.vitima))} tem ${e.partida.modo === 'trocar' ? 'os botões trocados' : 'uma opção tapada'}.</span></div>`;
   }
   if (escuro) enunciado = `<h2 class="pergunta">Faltou a luz!</h2><div><button class="botao secundario" data-acao="repetir">Repetir a pergunta</button></div>`;
+  else if (e.formato === 'musica') enunciado = `<div class="baile"><div class="disco ${resultado ? '' : 'a-tocar'}"></div><h2 class="pergunta">${resultado ? 'Era esta!' : 'Que música é esta?'}</h2></div>`;
+  else if (e.formato === 'desenho') enunciado = `<div class="folha">${desenhoSvg(resultado)}</div>`;
   else if (e.tipo === 'diz_que_diz' && !resultado) enunciado = `<h2 class="pergunta" id="dqd">${esc(palavrasDQD(p.texto, t).mostrado)}</h2>`;
   else enunciado = `<h2 class="pergunta">${esc(p.texto)}</h2>`;
 
@@ -483,6 +492,15 @@ function atualizarTempos() {
   if (cont && sala.abre_em) cont.textContent = Math.max(0, Math.ceil((sala.abre_em - t) / 1000)) || '';
   const contTel = document.getElementById('conta-resposta');
   if (contTel && e.resposta_ate) contTel.textContent = `${Math.max(0, Math.ceil((e.resposta_ate - t) / 1000))} s`;
+  const svgD = document.getElementById('desenho');
+  if (svgD && sala.fase === 'pergunta') {
+    const ps = svgD.querySelectorAll('path');
+    const dur = 15000 / Math.max(1, ps.length);
+    ps.forEach((el, i) => {
+      const prog = Math.max(0, Math.min(1, (t - sala.abre_em - i * dur) / dur));
+      el.style.strokeDashoffset = String(1 - prog);
+    });
+  }
   if (sala.fase === 'pergunta' && t >= sala.abre_em) {
     const dqd = document.getElementById('dqd');
     if (dqd && e.tipo === 'diz_que_diz') {
@@ -517,7 +535,8 @@ function tvConduzir() {
     if (e.tipo === 'sardinha') {
       if (Date.now() - (local.verSardinha || 0) > 900) { local.verSardinha = Date.now(); chamar('cr_sardinha_ver'); return; }
     }
-    if (e.tipo === 'campainha') {
+    if (CAMP(e.tipo)) {
+      if (e.tipo === 'baile' && local.semMusica === sala.seq && !e.respondente) { chamar('cr_fechar'); return; }
       if (e.respondente) { if (t > e.resposta_ate) chamar('cr_tempo_resposta'); }
       else if (e.janela_ate && t >= e.janela_ate) chamar('cr_decidir');
       else if (t > sala.fecha_em) chamar('cr_fechar');
@@ -652,7 +671,7 @@ function renderTel() {
       corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
     } else {
       corpo = `<div class="palco"><button class="campainha" data-toque="campainha" style="background:${esc(me.cor)}" aria-label="Carregar na campainha">CARREGA!<small>quem souber, carrega</small></button>
-        <p>Olha para a pergunta na TV</p></div>`;
+        <p>${e.tipo === 'baile' ? 'Ouve a música na TV' : e.tipo === 'risca' ? 'Olha para o desenho na TV' : 'Olha para a pergunta na TV'}</p></div>`;
     }
   }
   app.innerHTML = `<div class="tel">${cabecaTel(me, tipo && sala.fase !== 'espera' && sala.fase !== 'fim' ? tipo.nome : '')}${corpo}${rodapeTel()}</div>`;
@@ -727,6 +746,56 @@ function botoesResp(p, e) {
     return `<button class="resp" data-toque="resp" data-i="${i}" style="background:${cor}" ${caiu || tapada ? 'disabled' : ''}>
     <span class="letra">${LETRAS[i]}</span><span>${tapada ? 'tapada' : caiu ? 'caiu' : soLetras ? '' : esc(o)}</span></button>`;
   }).join('')}</div>`;
+}
+
+function desenhoSvg(completo) {
+  const tracos = DESENHOS[local.extraSeq === sala.seq ? local.extra : ''] || [];
+  if (!tracos.length) return `<p class="suave">O Galo está a afiar o lápis…</p>`;
+  return `<svg id="desenho" viewBox="0 0 200 200" role="img" aria-label="Desenho do Galo">${tracos.map((d, i) => `<path d="${d}" pathLength="1" data-i="${i}" style="stroke-dasharray:1;stroke-dashoffset:${completo ? 0 : 1}"/>`).join('')}</svg>`;
+}
+
+// O ecrã principal vai buscar a música ou o desenho da pergunta (só ele os pode ver)
+async function prepararExtra() {
+  if (modo !== 'tv' || !sala || !souHost() || !['pergunta', 'resultado'].includes(sala.fase)) return;
+  const f = sala.estado?.formato;
+  if (f !== 'musica' && f !== 'desenho') return;
+  if (local.extraSeq === sala.seq) return;
+  const seq = sala.seq;
+  local.extraSeq = seq; local.extra = null;
+  if (local.audio) { local.audio.pause(); local.audio = null; }
+  try {
+    if (f === 'desenho') {
+      const { data } = await sb.rpc('cr_extra', { p_code: code });
+      if (seq === sala.seq) { local.extra = data?.desenho || null; render(); }
+    } else {
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/carrega-musica`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ code }),
+      });
+      const j = await r.json();
+      if (!j.preview) throw new Error('sem excerto');
+      if (seq !== sala.seq) return;
+      const a = new Audio(j.preview);
+      a.preload = 'auto';
+      a.onerror = () => { local.semMusica = seq; render(); };
+      local.audio = a;
+    }
+  } catch {
+    if (seq === sala.seq) { local.semMusica = seq; render(); }
+  }
+}
+
+function controlarAudio() {
+  const a = local.audio;
+  if (!a || !sala) return;
+  if (local.extraSeq !== sala.seq || sala.fase === 'espera' || sala.fase === 'fim') { a.pause(); return; }
+  if (sala.fase === 'pergunta' && agora() >= sala.abre_em && a.paused && !a.ended && !local.audioTentou) {
+    local.audioTentou = true;
+    a.play().catch(() => { local.semMusica = sala.seq; render(); });
+  }
+  if (sala.fase === 'pergunta' && agora() < sala.abre_em) local.audioTentou = false;
 }
 
 const fmtNum = (v) => (v == null ? '' : Number(v).toLocaleString('pt-PT', { maximumFractionDigits: 3 }));
@@ -906,7 +975,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') manterAceso();
-  setInterval(() => { tvConduzir(); atualizarTempos(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); }, 100);
   setInterval(() => { if (document.visibilityState === 'visible') recarregar(); }, 4000);
   setInterval(sincronizar, 60000);
 }
