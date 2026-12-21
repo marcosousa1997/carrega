@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 13;
+const VERSAO = 14;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -77,6 +77,9 @@ function figura(cor, alt = 64) {
   const n = cabDe(cor);
   return n ? `<img class="cab-corpo" src="img/cab-${n}.webp" alt="" draggable="false" style="height:${alt}px">` : avatar(cor, Math.round(alt * 0.75));
 }
+// Emblemas das rondas (os que ainda não existem não aparecem)
+const EMBLEMAS = new Set(['aquecimento', 'campainha', 'dedo_rapido', 'diz_que_diz', 'desfolhada', 'falta_de_luz']);
+const emblema = (tipo, cls = '') => EMBLEMAS.has(tipo) ? `<img class="emblema ${cls}" src="img/ronda-${tipo.replace(/_/g, '-')}.webp" alt="" draggable="false">` : '';
 function avatar(cor, tam = 48) {
   const n = cabDe(cor);
   if (n) return `<span class="av av-img" style="width:${tam}px;height:${tam}px;background:${esc(cor)}"><img src="img/cab-${n}-cara.webp" alt="" draggable="false"></span>`;
@@ -711,7 +714,7 @@ function tvJogo() {
   const tipo = TIPOS[e.tipo] || TIPOS.aquecimento;
   const t = agora();
   const topo = `<div class="topo"><div style="display:flex;align-items:center;gap:1.2vw">
-      <span class="chip">RONDA ${sala.ronda + 1} · ${tipo.nome.toUpperCase()}</span>
+      <span class="chip">${emblema(e.tipo, 'mini')}RONDA ${sala.ronda + 1} · ${tipo.nome.toUpperCase()}</span>
       <span class="suave">Palco do arraial · pergunta ${sala.pergunta_n} de ${ronda.n || '?'}</span></div>
       <div class="suave">Sala <span class="codigo" style="color:var(--texto)">${esc(code)}</span></div></div>`;
   const rodape = e.tipo === 'pau_de_sebo' ? mastros(e.respondente) : jogadoresTV(e.respondente);
@@ -720,7 +723,7 @@ function tvJogo() {
     const intro = e.intro;
     app.innerHTML = `<div class="tv">${bandeiras()}${topo}
       <div class="ecra-centro intro"><div class="raios" aria-hidden="true"></div>
-        ${intro ? `<div class="suave rotulo">Ronda ${sala.ronda + 1}</div><h2>${tipo.nome}</h2>` : `<h2>Pergunta ${sala.pergunta_n}</h2>`}
+        ${intro ? `${emblema(e.tipo, 'grande')}<div class="suave rotulo">Ronda ${sala.ronda + 1}</div><h2>${tipo.nome}</h2>` : `<h2>Pergunta ${sala.pergunta_n}</h2>`}
         <div class="galo">${galo()}<div class="balao">${esc(fraseGalo())}</div></div>
         <div class="grande" id="contagem"></div>
       </div>${rodape}</div>`;
@@ -1201,7 +1204,7 @@ function renderTel() {
   } else if (e.tipo === 'minijogo') {
     corpo = telMinijogo(me);
   } else if (sala.fase === 'pergunta' && t < sala.abre_em) {
-    corpo = `<div class="palco">${e.intro ? `<p>Ronda ${sala.ronda + 1}</p><h2>${tipo?.nome || ''}</h2><p>${esc(tipo?.regra || '')}</p>` : `<h2>Pergunta ${sala.pergunta_n}</h2><p>Prepara-te…</p>`}</div>`;
+    corpo = `<div class="palco">${e.intro ? `${emblema(e.tipo, 'emb-tel')}<p>Ronda ${sala.ronda + 1}</p><h2>${tipo?.nome || ''}</h2><p>${esc(tipo?.regra || '')}</p>` : `<h2>Pergunta ${sala.pergunta_n}</h2><p>Prepara-te…</p>`}</div>`;
     agendar(sala.abre_em - t);
   } else if (sala.fase === 'resultado') {
     corpo = telResultado(me, e);

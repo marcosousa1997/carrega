@@ -386,3 +386,13 @@ input { font: inherit; }
   .entra .podio-legendas .leg { animation: sobe .45s ease-out both; animation-delay: calc(var(--d) + .6s); }
   .vizinha.acordada .janela { animation: abanao .6s ease-out; }
 }
+
+/* ---------- Emblemas das rondas ---------- */
+.emblema { display: block; -webkit-user-drag: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); }
+.emblema.grande { width: 10vw; height: 10vw; min-width: 96px; min-height: 96px; flex: none; object-fit: contain; }
+.emblema.emb-tel { width: 120px; height: 120px; flex: none; object-fit: contain; align-self: center; }
+.chip .emblema.mini { display: inline-block; width: 1.9em; height: 1.9em; margin: -.55em .45em -.55em -.6em; vertical-align: middle; filter: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .entra .emblema.grande, .tel.entra .emblema.emb-tel { animation: emblema .8s cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes emblema { from { opacity: 0; transform: scale(.2) rotate(-200deg); } }
+}
