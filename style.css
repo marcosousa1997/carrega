@@ -403,3 +403,48 @@ input { font: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .entra .podio-legendas .premio-img, .tel.entra .tel-premio { animation: pop .6s cubic-bezier(.2,1.7,.4,1) both; animation-delay: calc(var(--d, 0s) + 1s); }
 }
+
+/* ---------- Cenários ilustrados ---------- */
+.tv, .tel, .inicio { background-color: var(--noite); background-position: center; background-size: cover; background-repeat: no-repeat; }
+.tv[data-cena="palco"] { background-image: linear-gradient(rgba(22, 19, 58, .5), rgba(22, 19, 58, .78)), url(img/fundo-palco.webp); }
+.tv[data-cena="feira"] { background-image: linear-gradient(rgba(22, 19, 58, .45), rgba(22, 19, 58, .7)), url(img/fundo-feira.webp); }
+.tv[data-cena="entrada"] { background-image: linear-gradient(rgba(22, 19, 58, .62), rgba(22, 19, 58, .8)), url(img/fundo-entrada.webp); }
+.tv[data-cena="podio"] { background-image: linear-gradient(rgba(22, 19, 58, .3), rgba(22, 19, 58, .6)), url(img/fundo-podio.webp); }
+.tv[data-cena] > .bandeiras { opacity: 0; }
+.tv.apagao { background-image: none !important; }
+.tel { background-image: url(img/fundo-telemovel.webp); background-position: bottom center; background-size: 100% auto; }
+.inicio { background-image: linear-gradient(rgba(22, 19, 58, .55), rgba(22, 19, 58, .85)), url(img/fundo-entrada.webp); }
+@media (max-aspect-ratio: 1/1) { .inicio { background-image: url(img/fundo-telemovel.webp); background-position: bottom center; background-size: 100% auto; } }
+.tv .ecra-centro.intro .raios, .tv[data-cena] .raios { opacity: .6; }
+
+/* Logótipo */
+.logo { position: relative; width: min(360px, 78vw); margin-top: 6px; }
+.logo img { width: 100%; height: auto; display: block; -webkit-user-drag: none; }
+.inicio h1.logo-titulo { position: absolute; left: 50%; top: 88.5%; transform: translate(-50%, -50%) rotate(-1deg); margin: 0; font-size: clamp(30px, 8vw, 46px); color: var(--noite); white-space: nowrap; letter-spacing: -.01em; }
+@media (min-aspect-ratio: 1/1) { .logo { width: min(320px, 44vh); } }
+
+/* Objetos dos minijogos */
+.obj { display: block; height: auto; -webkit-user-drag: none; }
+img.sard { width: 120px; }
+.cartao img.sard { width: 9vw; min-width: 100px; margin: .4vw auto; }
+.foguete-svg img { height: 16vw; min-height: 160px; width: auto; }
+.pum { flex-direction: column; align-items: center; display: flex; }
+.pum img { height: 15vw; min-height: 150px; width: auto; margin-bottom: -3vw; }
+.tiro .pato img { width: 7vw; min-width: 80px; }
+.tiro .pato { top: calc(50% - 3.5vw); }
+.grelha .item img { width: 12vw; min-width: 120px; height: auto; }
+.roda { position: relative; display: inline-block; }
+.roda-disco { width: 18vw; height: 18vw; min-width: 200px; min-height: 200px; transform-origin: 50% 50%; }
+.roda-disco img { width: 100%; height: 100%; display: block; }
+.roda .roda-seta { position: absolute; left: 50%; top: -1.2vw; width: 2.8vw; height: 2.8vw; min-width: 30px; min-height: 30px; transform: translateX(-50%); overflow: visible; }
+.roda .roda-disco.gira { animation: rodar 4s cubic-bezier(.15,.7,.2,1) both; }
+.instr { flex-direction: column; gap: .6vw; font-size: 1.5vw; }
+.instr img { width: 60%; height: auto; max-height: 55%; object-fit: contain; }
+.instr-tel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.instr-tel img { height: 46px; width: auto; }
+.no-saco { position: relative; display: inline-block; line-height: 0; }
+.no-saco .saco { position: absolute; left: 50%; bottom: -4px; height: 58%; width: auto; transform: translateX(-50%); }
+@media (prefers-reduced-motion: no-preference) {
+  .tiro .pato img { animation: boia .45s ease-in-out infinite alternate; }
+  .rebentou .pum img { animation: pop .5s cubic-bezier(.2,1.7,.4,1) both; }
+}
