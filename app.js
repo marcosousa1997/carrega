@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 17;
+const VERSAO = 18;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -78,7 +78,7 @@ function figura(cor, alt = 64) {
   return n ? `<img class="cab-corpo" src="img/cab-${n}.webp" alt="" draggable="false" style="height:${alt}px">` : avatar(cor, Math.round(alt * 0.75));
 }
 // Emblemas das rondas (os que ainda não existem não aparecem)
-const EMBLEMAS = new Set(['aquecimento', 'campainha', 'dedo_rapido', 'diz_que_diz', 'desfolhada', 'falta_de_luz', 'baile', 'risca', 'pau_de_sebo']);
+const EMBLEMAS = new Set(Object.keys(TIPOS));
 const PREMIO_IMG = ['faqueiro', 'galo', 'porco'];
 const emblema = (tipo, cls = '') => EMBLEMAS.has(tipo) ? `<img class="emblema ${cls}" src="img/ronda-${tipo.replace(/_/g, '-')}.webp" alt="" draggable="false">` : '';
 function avatar(cor, tam = 48) {

@@ -29,6 +29,10 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 
 - 427 perguntas de quatro opções em 11 temas, 36 de números (A Olho), 20 de ordenar (Procissão), 78 músicas e 34 desenhos.
 
+## Ilustrações
+
+Todas as imagens estão em `img/` (WebP): 11 poses do Galo, 8 cabeçudos (cara e corpo inteiro), 15 emblemas das rondas, 5 cenários, objetos dos minijogos e da tocata, prémios da quermesse, logótipo e ícones.
+
 ## Técnica
 
 - Página estática (HTML, CSS e JavaScript) no GitHub Pages.
