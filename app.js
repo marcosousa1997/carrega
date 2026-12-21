@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 9;
+const VERSAO = 10;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -87,6 +87,27 @@ const GALO = `<svg viewBox="0 0 72 72" role="img" aria-label="Galo apresentador"
   <path class="bico" d="M26 24l-8 3 8 3z" fill="#FFD45A" stroke="#16133A" stroke-width="1.6" stroke-linejoin="round"/>
   <path d="M26 31c-3 1-3 7 0 7 2 0 2-5 0-7z" fill="#FF6B5E"/><circle cx="33" cy="24" r="2" fill="#16133A"/>
   <path d="M32 44l-7-4v8zM32 44l7-4v8z" fill="#6FA8FF" stroke="#16133A" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+
+// Ilustrações do Galo: a pose acompanha o momento do jogo
+const POSES = ['neutro', 'fala', 'festa', 'espanto', 'aponta'];
+POSES.forEach((p) => { const im = new Image(); im.src = `img/galo-${p}.webp`; });
+function poseGalo() {
+  if (!sala || sala.fase === 'espera') return 'aponta';
+  const e = sala.estado || {};
+  const t = agora();
+  if (sala.fase === 'fim') return 'festa';
+  if (sala.fase === 'resultado') {
+    if (e.tipo === 'minijogo') return (e.mj_res || []).some((r) => r.pts > 0) ? 'festa' : 'espanto';
+    if (e.tipo === 'sardinha') return e.queimou || !e.acertou ? 'espanto' : 'festa';
+    const acertou = e.vencedor || Object.values(e.ganhos || {}).some((v) => v > 0) || Object.values(e.alturas || {}).some((v) => v > 0);
+    return acertou ? 'festa' : 'espanto';
+  }
+  if (t < sala.abre_em) return 'fala';
+  if (e.respondente) return 'aponta';
+  if (e.ultimo_erro && !e.respondente) return 'espanto';
+  return 'neutro';
+}
+const galo = (pose = poseGalo()) => `<img class="galo-img" src="img/galo-${pose}.webp" data-pose="${pose}" alt="Galo apresentador" draggable="false">`;
 
 function qrSvg(texto) {
   try {
@@ -485,7 +506,7 @@ function lerRespostas() {
 
 function renderInicio() {
   app.innerHTML = `<div class="inicio">${bandeiras()}
-    <div style="width:110px;height:110px">${GALO}</div>
+    <div class="galo-inicio">${galo('aponta')}</div>
     <h1>Carrega!</h1>
     <p class="suave">O concurso do arraial: a TV mostra as perguntas e cada telemóvel é uma campainha.</p>
     <div class="botoes">
@@ -528,7 +549,7 @@ function tvLobby() {
         <div class="codigo-grande">${esc(code)}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:1.4vw">
-        <div class="galo">${GALO}<div class="balao">${jogadores.length ? `Já cá estão ${jogadores.length}. Quem falta chegar ao arraial?` : 'Bem-vindos ao arraial! Entrem com o telemóvel.'}</div></div>
+        <div class="galo">${galo()}<div class="balao">${jogadores.length ? `Já cá estão ${jogadores.length}. Quem falta chegar ao arraial?` : 'Bem-vindos ao arraial! Entrem com o telemóvel.'}</div></div>
         <div class="lista-lobby">${jogadores.map((j) => `<div class="jog" data-jid="l-${j.id}">${avatar(j.cor, 46)}<div class="info"><span class="nome">${esc(j.nome)}</span></div></div>`).join('') || '<div class="suave">Ainda ninguém…</div>'}</div>
         <div class="definicoes">
           <span class="rotulo">Duração</span>
@@ -686,7 +707,7 @@ function tvJogo() {
     app.innerHTML = `<div class="tv">${bandeiras()}${topo}
       <div class="ecra-centro intro"><div class="raios" aria-hidden="true"></div>
         ${intro ? `<div class="suave rotulo">Ronda ${sala.ronda + 1}</div><h2>${tipo.nome}</h2>` : `<h2>Pergunta ${sala.pergunta_n}</h2>`}
-        <div class="galo">${GALO}<div class="balao">${esc(fraseGalo())}</div></div>
+        <div class="galo">${galo()}<div class="balao">${esc(fraseGalo())}</div></div>
         <div class="grande" id="contagem"></div>
       </div>${rodape}</div>`;
     agendar(sala.abre_em - t);
@@ -726,7 +747,7 @@ function tvJogo() {
     const ap = e.apostas || {};
     app.innerHTML = `<div class="tv">${bandeiras()}${topo}
       <div class="ecra-centro"><div class="rotulo">Tema da rifa</div><h2>${esc(p.tema)}</h2>
-        <div class="galo">${GALO}<div class="balao">${esc(fraseGalo())}</div></div>
+        <div class="galo">${galo()}<div class="balao">${esc(fraseGalo())}</div></div>
         <div class="jogadores" style="width:80vw">${jogadores.map((j) => `<div class="jog">${avatar(j.cor, 46)}<div class="info"><span class="nome">${esc(j.nome)}</span><span class="pts">${ap[j.id] != null ? ap[j.id] + ' em rifas' : '…'}</span></div></div>`).join('')}</div>
         <div class="grande" id="contagem-rifa"></div></div></div>`;
     return;
@@ -736,7 +757,7 @@ function tvJogo() {
     app.innerHTML = `<div class="tv">${bandeiras()}${topo}<div class="meio"><div class="esq"><span class="tema">${esc(p.tema)}</span><h2 class="pergunta">${esc(p.texto)}</h2>
       ${resultado ? '' : `<div class="tempo"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>`}${extra}
       ${resultado ? `<div class="cartao"><span class="rotulo">Palpites</span>${(e.palpites || []).map((x) => `<div class="linha-ordem"><span class="nome">${esc(nomeDe(x.id))}</span><span>${fmtNum(x.valor)}</span><span style="width:4em;text-align:right;color:var(--verde);font-weight:700">${x.pts ? '+' + x.pts : ''}</span></div>`).join('') || '<span class="suave">Ninguém respondeu.</span>'}</div>` : ''}
-      </div><div class="dir"><div class="cartao"><div class="galo">${GALO}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>${resultado ? '<button class="botao" data-acao="seguinte">Seguinte</button>' : ''}</div></div>${rodape}</div>`;
+      </div><div class="dir"><div class="cartao"><div class="galo">${galo()}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>${resultado ? '<button class="botao" data-acao="seguinte">Seguinte</button>' : ''}</div></div>${rodape}</div>`;
     atualizarTempos();
     return;
   }
@@ -748,7 +769,7 @@ function tvJogo() {
     app.innerHTML = `<div class="tv">${bandeiras()}${topo}<div class="meio"><div class="esq"><span class="tema">${esc(p.tema)}</span><h2 class="pergunta">${esc(p.texto)}</h2>
       ${resultado ? '' : `<div class="tempo"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>`}
       <div class="opcoes ${resultado ? 'procissao' : ''}">${itens}</div></div>
-      <div class="dir"><div class="cartao"><div class="galo">${GALO}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>${lado}${resultado ? '<button class="botao" data-acao="seguinte">Seguinte</button>' : ''}</div></div>${rodape}</div>`;
+      <div class="dir"><div class="cartao"><div class="galo">${galo()}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>${lado}${resultado ? '<button class="botao" data-acao="seguinte">Seguinte</button>' : ''}</div></div>${rodape}</div>`;
     atualizarTempos();
     return;
   }
@@ -776,7 +797,7 @@ function tvJogo() {
         <div class="opcoes">${opcoes}</div>
       </div>
       <div class="dir">
-        <div class="cartao"><div class="galo">${GALO}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>
+        <div class="cartao"><div class="galo">${galo()}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>
         ${lado}
         ${botaoSeguinte}
       </div>
@@ -793,7 +814,7 @@ function tvFim() {
   app.innerHTML = `<div class="tv">${bandeiras()}
     <div class="ecra-centro fim">
       <h2 class="vencedor">${ord[0] ? esc(ord[0].nome) + ' ganhou!' : 'Fim'}</h2>
-      <div class="galo">${GALO}<div class="balao">Prémios da quermesse: ${ord.slice(0, 3).map((j, i) => `${esc(j.nome)} leva ${PREMIOS[i]}`).join('; ')}.</div></div>
+      <div class="galo">${galo()}<div class="balao">Prémios da quermesse: ${ord.slice(0, 3).map((j, i) => `${esc(j.nome)} leva ${PREMIOS[i]}`).join('; ')}.</div></div>
       <div class="raios" aria-hidden="true"></div>
       <div class="podio">${ordemPodio.map((i) => `<div class="lugar" style="--d:${[1.0, 0.6, 0.2][i]}s">${avatar(ord[i].cor, 64)}<strong>${esc(ord[i].nome)}</strong><span class="suave">${final ? (ord[i].altura > 0 ? Math.round(ord[i].altura) + ' m no mastro' : 'caiu do mastro') : ord[i].pontos + ' pontos'}</span>
         <div class="bloco" style="height:${alturas[i]}">${i + 1}.º<span class="premio">${PREMIOS[i]}</span></div></div>`).join('')}</div>
@@ -827,7 +848,12 @@ function atualizarTempos() {
     }
   }
   if (barra) barra.classList.toggle('pouco', sala.fase === 'pergunta' && (Number(seg?.textContent?.replace(/\D/g, '')) || 99) <= 5);
-  document.body.classList.toggle('galo-fala', !!window.speechSynthesis?.speaking);
+  const fala = !!window.speechSynthesis?.speaking;
+  document.body.classList.toggle('galo-fala', fala);
+  document.querySelectorAll('.galo-img').forEach((im) => {
+    const src = `img/galo-${fala ? 'fala' : im.dataset.pose}.webp`;
+    if (!im.src.endsWith(src)) im.src = src;
+  });
   const contTel = document.getElementById('conta-resposta');
   if (contTel && e.resposta_ate) contTel.textContent = `${Math.max(0, Math.ceil((e.resposta_ate - t) / 1000))} s`;
   if (sala.fase === 'minijogo') atualizarMinijogo(t);
@@ -942,7 +968,7 @@ function tvMinijogo() {
     <span class="suave">Voltinha à feira</span></div><div class="suave">Sala <span class="codigo" style="color:var(--texto)">${esc(code)}</span></div></div>`;
   if (!resultado && t < sala.abre_em) {
     app.innerHTML = `<div class="tv">${bandeiras()}${topo}<div class="ecra-centro"><div class="rotulo">Barraca da feira</div><h2>${esc(m.nome)}</h2>
-      <div class="galo">${GALO}<div class="balao">${esc(m.regra)}</div></div><div class="grande" id="contagem"></div><div class="raios" aria-hidden="true"></div></div>${jogadoresTV()}</div>`;
+      <div class="galo">${galo()}<div class="balao">${esc(m.regra)}</div></div><div class="grande" id="contagem"></div><div class="raios" aria-hidden="true"></div></div>${jogadoresTV()}</div>`;
     agendar(sala.abre_em - t);
     return;
   }
@@ -1366,7 +1392,7 @@ function telEntrar() {
   local.corEscolhida = cor;
   const usadas = jogadores.map((j) => j.cor);
   app.innerHTML = `<div class="tel">${bandeiras()}
-    <div class="palco"><div style="width:90px;height:90px">${GALO}</div><h2>Entrar na sala ${esc(code)}</h2>
+    <div class="palco"><div class="galo-inicio pequeno">${galo('aponta')}</div><h2>Entrar na sala ${esc(code)}</h2>
       <div class="form-tel">
         <input class="campo" id="nome" maxlength="16" placeholder="O teu nome" value="${esc(nome)}" autocomplete="nickname">
         <div class="rotulo" style="text-align:left">A tua cor</div>

@@ -326,3 +326,18 @@ input { font: inherit; }
 .linha-mj .pts { font-family: var(--titulo); font-weight: 800; text-align: right; }
 .medalha { width: 1.9em; height: 1.9em; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--titulo); font-weight: 800; color: var(--noite); }
 .medalha.m1 { background: #FFD45A; } .medalha.m2 { background: #D9DCEF; } .medalha.m3 { background: #E0A774; } .medalha.m0 { background: transparent; }
+
+/* ---------- Galo ilustrado ---------- */
+.galo .galo-img { height: 7.5vw; min-height: 70px; width: auto; flex: none; transform-origin: 50% 100%; -webkit-user-drag: none; }
+.ecra-centro .galo .galo-img { height: 11vw; min-height: 96px; }
+.ecra-centro.fim .galo .galo-img { height: 9vw; }
+.lobby .galo .galo-img { height: 8.5vw; }
+.galo-inicio { height: 150px; }
+.galo-inicio.pequeno { height: 110px; }
+.galo-inicio .galo-img { height: 100%; width: auto; }
+.inicio .galo-inicio { margin-top: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .galo .galo-img, .galo-inicio .galo-img { animation: respira 2.6s ease-in-out infinite; }
+  .entra .galo .galo-img { animation: galo-salta .7s cubic-bezier(.3,1.8,.5,1), respira 2.6s ease-in-out .7s infinite; }
+  .galo-inicio .galo-img { transform-origin: 50% 100%; }
+}
