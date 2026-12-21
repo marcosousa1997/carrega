@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 7;
+const VERSAO = 8;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -335,7 +335,7 @@ function tvLobby() {
         <div class="lista-lobby">${jogadores.map((j) => `<div class="jog">${avatar(j.cor, 46)}<div class="info"><span class="nome">${esc(j.nome)}</span></div></div>`).join('') || '<div class="suave">Ainda ninguém…</div>'}</div>
         <div class="rotulo">Duração</div>
         <div class="duracoes">
-          ${[['curta', 'Curta · 11 perguntas'], ['normal', 'Normal · 26'], ['longa', 'Longa · 42']].map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}
+          ${[['curta', 'Curta · 5 rondas'], ['normal', 'Normal · 8 rondas'], ['longa', 'Longa · 11 rondas']].map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}
         </div>
         <div class="rotulo">Minijogos entre rondas</div>
         <div class="duracoes"><button data-acao="minijogos" data-v="1" class="${sala.minijogos !== false ? 'ativa' : ''}">Com minijogos</button><button data-acao="minijogos" data-v="0" class="${sala.minijogos === false ? 'ativa' : ''}">Sem minijogos</button></div>
