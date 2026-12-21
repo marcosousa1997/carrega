@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 6;
+const VERSAO = 7;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -341,9 +341,34 @@ function tvLobby() {
         <div class="duracoes"><button data-acao="minijogos" data-v="1" class="${sala.minijogos !== false ? 'ativa' : ''}">Com minijogos</button><button data-acao="minijogos" data-v="0" class="${sala.minijogos === false ? 'ativa' : ''}">Sem minijogos</button></div>
         <div class="rotulo">No ecrã principal</div>
         <div class="duracoes"><button data-acao="opcao-tv" data-v="carrega.voz" class="${opcaoTV('carrega.voz', true) ? 'ativa' : ''}">Voz do Galo</button><button data-acao="opcao-tv" data-v="carrega.musica" class="${opcaoTV('carrega.musica', true) ? 'ativa' : ''}">Música do arraial</button></div>
+        <div class="rotulo">Extras</div>
+        <div class="duracoes"><button data-acao="casa-abrir">Perguntas da casa${local.casa ? ` (${local.casa.length})` : ''}</button><button data-acao="distancia" class="${sala.distancia ? 'ativa' : ''}">Jogar à distância</button></div>
         <div><button class="botao" data-acao="comecar" ${jogadores.length ? '' : 'disabled'}>Começar</button></div>
       </div>
-    </div></div>`;
+    </div>${local.casaAberta ? painelCasa() : ''}</div>`;
+  if (!local.casa && !local.casaPedido) carregarCasa();
+}
+
+// Perguntas da casa: o anfitrião escreve perguntas sobre o grupo (a certa é a primeira)
+async function carregarCasa() {
+  local.casaPedido = true;
+  const { data } = await sb.rpc('cr_casa_lista', { p_code: code });
+  local.casa = Array.isArray(data) ? data : [];
+  local.casaPedido = false;
+  if (sala?.fase === 'espera') render(true);
+}
+function painelCasa() {
+  const r = local.casaRascunho || {};
+  const campo = (id, ph, max) => `<input class="campo" id="${id}" maxlength="${max}" placeholder="${ph}" value="${esc(r[id] || '')}" autocomplete="off">`;
+  return `<div class="painel-fundo"><div class="painel" role="dialog" aria-label="Perguntas da casa">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>Perguntas da casa</h2><button class="botao secundario" data-acao="casa-fechar">Fechar</button></div>
+    <p class="suave">Perguntas sobre o vosso grupo. Entram nas rondas de quatro opções, misturadas com as outras.</p>
+    <div class="casa-form">${campo('casa-texto', 'A pergunta (ex.: Quem chega sempre atrasado?)', 160)}
+      <div class="casa-ops">${campo('casa-o0', 'Resposta certa', 60)}${campo('casa-o1', 'Errada', 60)}${campo('casa-o2', 'Errada', 60)}${campo('casa-o3', 'Errada', 60)}</div>
+      <div style="display:flex;gap:12px;align-items:center"><button class="botao" data-acao="casa-juntar">Juntar pergunta</button><span class="erro">${esc(local.casaErro || '')}</span></div></div>
+    <div class="casa-lista">${(local.casa || []).map((q) => `<div class="casa-item"><div><strong>${esc(q.texto)}</strong><div class="suave"><span style="color:var(--verde)">${esc(q.opcoes[0])}</span> · ${q.opcoes.slice(1).map(esc).join(' · ')}</div></div>
+      <button class="botao secundario" data-acao="casa-apagar" data-v="${q.id}" aria-label="Apagar">Apagar</button></div>`).join('') || '<p class="suave">Ainda não há perguntas da casa.</p>'}</div>
+  </div></div>`;
 }
 
 const ordenar = (lista) => [...lista].sort((a, b) => ((b.altura ?? -1) - (a.altura ?? -1)) || (b.pontos - a.pontos));
@@ -958,7 +983,7 @@ function renderTel() {
     } else {
       let topoTel;
       if (e.tipo === 'falta_de_luz') topoTel = `<h2>Faltou a luz!</h2><p>Ouve o Galo e escolhe a letra.</p>`;
-      else if (e.tipo === 'diz_que_diz') topoTel = `<h2>Diz que diz…</h2><p>A pergunta está a sair na TV. Arrisca quando souberes.</p>`;
+      else if (e.tipo === 'diz_que_diz') topoTel = sala.distancia ? `<div class="pergunta-tel" id="dqd">${esc(palavrasDQD(p.texto, t).mostrado)}</div>` : `<h2>Diz que diz…</h2><p>A pergunta está a sair na TV. Arrisca quando souberes.</p>`;
       else topoTel = `<div class="pergunta-tel">${esc(p.texto)}</div>`;
       corpo = `<div class="palco">${topoTel}</div>${botoesResp(p, e)}`;
     }
@@ -978,7 +1003,8 @@ function renderTel() {
       corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
     } else {
       corpo = `<div class="palco"><button class="campainha" data-toque="campainha" style="background:${esc(me.cor)}" aria-label="Carregar na campainha">CARREGA!<small>quem souber, carrega</small></button>
-        <p>${e.tipo === 'baile' ? 'Ouve a música na TV' : e.tipo === 'risca' ? 'Olha para o desenho na TV' : 'Olha para a pergunta na TV'}</p></div>`;
+        <p>${e.tipo === 'baile' ? 'Ouve a música na TV' : e.tipo === 'risca' ? 'Olha para o desenho na TV' : sala.distancia ? '' : 'Olha para a pergunta na TV'}</p>
+        ${sala.distancia && e.tipo === 'campainha' && p?.texto ? `<div class="pergunta-tel">${esc(p.texto)}</div><ol class="opcoes-tel">${(p.opcoes || []).map((o, i) => `<li style="--cor:${OPCORES[i]}"><b>${LETRAS[i]}</b> ${esc(o)}</li>`).join('')}</ol>` : ''}</div>`;
     }
   }
   const etiqueta = e.tipo === 'minijogo' ? (MJ[e.mj]?.curto || '') : tipo && sala.fase !== 'espera' && sala.fase !== 'fim' ? tipo.nome : '';
@@ -1140,6 +1166,10 @@ function telEntrar() {
 }
 
 // ---------- Eventos ----------
+app.addEventListener('input', (ev) => {
+  const id = ev.target.id || '';
+  if (id.startsWith('casa-')) { local.casaRascunho = local.casaRascunho || {}; local.casaRascunho[id] = ev.target.value; }
+});
 app.addEventListener('pointerdown', async (ev) => {
   const b = ev.target.closest('[data-toque]');
   if (!b || !sala) return;
@@ -1232,6 +1262,21 @@ app.addEventListener('click', async (ev) => {
       const c = document.getElementById('codigo').value.toUpperCase().replace(/[^A-Z]/g, '');
       if (c.length !== 4) { local.erro = 'O código tem 4 letras.'; return render(true); }
       location.search = '?sala=' + c;
+    } else if (acao === 'casa-abrir') {
+      local.casaAberta = true; render(true);
+      document.getElementById('casa-texto')?.focus();
+    } else if (acao === 'casa-fechar') {
+      local.casaAberta = false; render(true);
+    } else if (acao === 'casa-juntar') {
+      const r = local.casaRascunho || {};
+      const { data } = await sb.rpc('cr_casa_juntar', { p_code: code, p_texto: r['casa-texto'] || '', p_opcoes: [0, 1, 2, 3].map((i) => r['casa-o' + i] || '') });
+      if (data?.ok) { local.casaRascunho = {}; local.casaErro = ''; await carregarCasa(); document.getElementById('casa-texto')?.focus(); }
+      else { local.casaErro = data?.motivo || 'Não deu.'; render(true); }
+    } else if (acao === 'casa-apagar') {
+      await sb.rpc('cr_casa_apagar', { p_code: code, p_id: Number(b.dataset.v) });
+      await carregarCasa();
+    } else if (acao === 'distancia') {
+      await sb.rpc('cr_config_distancia', { p_code: code, p_ligado: !sala.distancia });
     } else if (acao === 'som') {
       guardar('carrega.som', b.dataset.v);
       tocarSom(b.dataset.v);
