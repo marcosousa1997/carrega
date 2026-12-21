@@ -5,19 +5,32 @@ Concurso de festa para jogar em casa: a TV mostra as perguntas e cada telemóvel
 ## Como jogar
 
 1. Abre o jogo no ecrã grande e carrega em **Criar sala neste ecrã**.
-2. Cada jogador lê o QR (ou escreve o código) no telemóvel, põe o nome e escolhe a cor.
-3. O anfitrião escolhe a duração e carrega em **Começar**.
+2. Cada jogador lê o QR (ou escreve o código) no telemóvel, põe o nome, escolhe a cor e o som da campainha.
+3. O anfitrião escolhe a duração, se quer minijogos, e carrega em **Começar**.
 
-## O que já tem
+## Rondas
 
-- Rondas **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista** e a **Final do Pau de Sebo**.
-- **Sardinha a Escaldar**, **Rifa** e o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`).
+- No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.
 - Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (o Galo lê a pergunta em voz alta).
-- Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, com os relógios acertados com o servidor, e não pela ordem de chegada.
-- 157 perguntas em 11 temas.
+- Nas barracas, entre rondas: **Foguete**, **Corrida de Sacos**, **Não Acordes a Vizinha**, **Tiro ao Alvo**, **Conta as Sardinhas**, **Tocata** e **Roda da Sorte**.
+
+## Extras
+
+- **Perguntas da casa**: no lobby, o anfitrião escreve perguntas sobre o grupo (até 40); saem nas rondas de quatro opções.
+- **Jogar à distância**: os telemóveis mostram também a pergunta, para quem joga por videochamada.
+- **Voz do Galo** e **música do arraial** no ecrã principal (desligam-se no lobby).
+- **Campainha física** com ESP32: ver `extras/esp32-campainha`.
+
+## Justiça
+
+Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, com os relógios acertados com o servidor, e não pela ordem de chegada. As respostas certas e os momentos secretos dos minijogos ficam só no servidor.
+
+## Conteúdo
+
+- 427 perguntas de quatro opções em 11 temas, 36 de números (A Olho), 20 de ordenar (Procissão), 78 músicas e 34 desenhos.
 
 ## Técnica
 
 - Página estática (HTML, CSS e JavaScript) no GitHub Pages.
-- Supabase (projeto das outras apps), tabelas `cr_*`; o SQL está em `supabase/`.
+- Supabase (projeto das outras apps), tabelas `cr_*`; o SQL está em `supabase/`, pela ordem dos números.
 - Login anónimo, com sessão guardada numa chave própria para não interferir com as outras apps no mesmo endereço.
