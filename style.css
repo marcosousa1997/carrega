@@ -170,3 +170,6 @@ input { font: inherit; }
   .roda .gira, .grelha .item, .faisca { animation: none; }
   .trilho-mj .quem, .pum { transition: none; }
 }
+.sons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.sons button { background: var(--cartao); border-radius: 12px; padding: 10px 4px; font-weight: 600; font-size: 14px; border: 2px solid transparent; }
+.sons button.ativa { border-color: var(--amarelo); color: var(--amarelo); }

@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 5;
+const VERSAO = 6;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -173,6 +173,107 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && code) { manterAceso(); sincronizar(); recarregar(); }
 });
 
+// ---------- Sons das campainhas, voz do Galo e música do arraial ----------
+const SONS = ['Campainha', 'Buzina', 'Apito', 'Sino', 'Bombo', 'Cuco'];
+function ctx() {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+function nota(freq, ini, dur, { tipo = 'sine', vol = 0.15, ataque = 0.005, destino } = {}) {
+  const a = ctx();
+  const o = a.createOscillator(); const g = a.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(freq, ini);
+  g.gain.setValueAtTime(0, ini);
+  g.gain.linearRampToValueAtTime(vol, ini + ataque);
+  g.gain.exponentialRampToValueAtTime(0.0001, ini + dur);
+  o.connect(g); g.connect(destino || a.destination);
+  o.start(ini); o.stop(ini + dur + 0.05);
+  return o;
+}
+function tocarSom(i) {
+  try {
+    const a = ctx(); const t = a.currentTime + 0.01;
+    switch (Number(i) || 0) {
+      case 0: nota(1320, t, 0.5, { vol: 0.2 }); nota(1980, t, 0.35, { vol: 0.08 }); break; // campainha
+      case 1: { const o = nota(220, t, 0.45, { tipo: 'sawtooth', vol: 0.12, ataque: 0.02 }); o.frequency.linearRampToValueAtTime(196, t + 0.45); break; } // buzina
+      case 2: { const o = nota(2200, t, 0.4, { vol: 0.12 }); const l = a.createOscillator(); const lg = a.createGain(); l.frequency.value = 28; lg.gain.value = 140; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + 0.45); break; } // apito
+      case 3: [1, 2.76, 5.4].forEach((m, k) => nota(523 * m, t, 1.2 / (k + 1), { vol: 0.14 / (k + 1) })); break; // sino
+      case 4: { const o = nota(140, t, 0.35, { vol: 0.35, ataque: 0.002 }); o.frequency.exponentialRampToValueAtTime(50, t + 0.3); break; } // bombo
+      case 5: nota(784, t, 0.22, { vol: 0.16 }); nota(622, t + 0.26, 0.35, { vol: 0.16 }); break; // cuco
+    }
+  } catch {}
+}
+
+// Voz do Galo (ecrã principal): só nos momentos que interessam
+const opcaoTV = (k, def) => { const v = ler(k); return v == null ? def : v === '1'; };
+let galoDisse = '';
+function galoFala() {
+  if (modo !== 'tv' || !sala || !opcaoTV('carrega.voz', true)) return;
+  const e = sala.estado || {};
+  const t = agora();
+  let chave = '', frase = '';
+  if (sala.fase === 'pergunta' && t < sala.abre_em && e.intro && e.tipo !== 'falta_de_luz') {
+    chave = `intro:${sala.seq}`; frase = `${TIPOS[e.tipo]?.nome || ''}! ${TIPOS[e.tipo]?.regra || ''}`;
+  } else if (sala.fase === 'minijogo' && t < sala.abre_em) {
+    chave = `mj:${sala.seq}`; frase = `Barraca da feira: ${MJ[e.mj]?.nome || ''}! ${MJ[e.mj]?.regra || ''}`;
+  } else if (sala.fase === 'pergunta' && e.respondente && e.tipo !== 'baile') {
+    chave = `resp:${sala.seq}:${e.respondente}`; frase = `${nomeDe(e.respondente)}, desembucha!`;
+  } else if (sala.fase === 'fim') {
+    const v = ordenar(jogadores)[0];
+    chave = `fim:${sala.seq}`; frase = v ? `E o grande vencedor do arraial é… ${v.nome}! Parabéns!` : '';
+  }
+  if (!chave || chave === galoDisse) return;
+  galoDisse = chave;
+  if (frase) falar(frase);
+}
+
+// Campainha de quem ganhou o toque, no ecrã principal
+let somTocado = '';
+function somDoRespondente() {
+  if (modo !== 'tv' || !sala) return;
+  const r = sala.estado?.respondente;
+  if (!r || sala.fase !== 'pergunta') return;
+  const k = `${sala.seq}:${r}`;
+  if (k === somTocado) return;
+  somTocado = k;
+  tocarSom(jogadores.find((j) => j.id === r)?.som);
+}
+
+// Música do arraial: concertina e bombo, baixinho, gerados no momento
+const MUSICA = { proxima: 0, passo: 0, ganho: null };
+const ACORDES = [[262, 330, 392], [262, 330, 392], [349, 440, 523], [262, 330, 392], [392, 494, 587], [392, 494, 587], [262, 330, 392], [392, 494, 587]];
+const BAIXOS = [131, 196, 175, 196, 196, 147, 131, 196];
+const MELODIA = [659, 0, 784, 659, 698, 0, 880, 698, 587, 659, 698, 587, 523, 0, 587, 494];
+function musicaQuer() {
+  if (modo !== 'tv' || !sala || !opcaoTV('carrega.musica', true)) return false;
+  if (sala.fase === 'espera' || sala.fase === 'fim' || sala.fase === 'resultado') return true;
+  if (sala.fase === 'minijogo') return agora() < sala.abre_em;
+  return sala.fase === 'pergunta' && agora() < sala.abre_em && !['baile', 'falta_de_luz'].includes(sala.estado?.tipo);
+}
+function musicaTick() {
+  if (!audio || audio.state !== 'running') return;
+  if (!MUSICA.ganho) { MUSICA.ganho = audio.createGain(); MUSICA.ganho.gain.value = 0; MUSICA.ganho.connect(audio.destination); }
+  const quer = musicaQuer();
+  const g = MUSICA.ganho.gain;
+  g.setTargetAtTime(quer ? 0.05 : 0, audio.currentTime, quer ? 0.6 : 0.25);
+  if (!quer && g.value < 0.002) { MUSICA.proxima = 0; return; }
+  const passo = 60 / 132 / 2;
+  if (MUSICA.proxima < audio.currentTime) MUSICA.proxima = audio.currentTime + 0.05;
+  while (MUSICA.proxima < audio.currentTime + 0.3) {
+    const i = MUSICA.passo; const t = MUSICA.proxima;
+    const compasso = Math.floor(i / 4) % 8; const tempo = i % 4;
+    const d = { destino: MUSICA.ganho };
+    if (tempo === 0 || tempo === 2) nota(BAIXOS[compasso] / (tempo === 2 ? 1.5 : 1), t, 0.25, { ...d, tipo: 'triangle', vol: 0.9 });
+    if (tempo === 1 || tempo === 3) ACORDES[compasso].forEach((f) => nota(f, t, 0.16, { ...d, tipo: 'square', vol: 0.12, ataque: 0.01 }));
+    if (tempo === 0) nota(70, t, 0.18, { ...d, vol: 0.8, ataque: 0.002 });
+    const m = MELODIA[(i >> 1) % MELODIA.length];
+    if (i % 2 === 0 && m && Math.floor(i / 32) % 2 === 1) nota(m, t, 0.3, { ...d, tipo: 'sawtooth', vol: 0.1, ataque: 0.02 });
+    MUSICA.passo += 1; MUSICA.proxima += passo;
+  }
+}
+document.addEventListener('pointerdown', () => { try { ctx(); } catch {} }, { capture: true });
+
 // ---------- Render ----------
 function render(forcar = false) {
   const ativo = document.activeElement;
@@ -238,6 +339,8 @@ function tvLobby() {
         </div>
         <div class="rotulo">Minijogos entre rondas</div>
         <div class="duracoes"><button data-acao="minijogos" data-v="1" class="${sala.minijogos !== false ? 'ativa' : ''}">Com minijogos</button><button data-acao="minijogos" data-v="0" class="${sala.minijogos === false ? 'ativa' : ''}">Sem minijogos</button></div>
+        <div class="rotulo">No ecrã principal</div>
+        <div class="duracoes"><button data-acao="opcao-tv" data-v="carrega.voz" class="${opcaoTV('carrega.voz', true) ? 'ativa' : ''}">Voz do Galo</button><button data-acao="opcao-tv" data-v="carrega.musica" class="${opcaoTV('carrega.musica', true) ? 'ativa' : ''}">Música do arraial</button></div>
         <div><button class="botao" data-acao="comecar" ${jogadores.length ? '' : 'disabled'}>Começar</button></div>
       </div>
     </div></div>`;
@@ -1017,6 +1120,7 @@ const SARDINHA = `<svg viewBox="0 0 120 48" width="120" height="48" role="img" a
   <path d="M30 18q6 6 0 12M44 16q6 8 0 16M58 16q6 8 0 16" fill="none" stroke="#16133A" stroke-width="2" stroke-linecap="round"/>
   <circle cx="18" cy="22" r="2.6" fill="#16133A"/><path d="M40 6q4-6 8 0M56 4q4-6 8 0M72 6q4-6 8 0" fill="none" stroke="#FF6B5E" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 
+const somEscolhido = () => Number(ler('carrega.som') || 0);
 function telEntrar() {
   const nome = ler('carrega.nome') || '';
   const cor = local.corEscolhida || ler('carrega.cor') || CORES[jogadores.length % CORES.length];
@@ -1028,6 +1132,8 @@ function telEntrar() {
         <input class="campo" id="nome" maxlength="16" placeholder="O teu nome" value="${esc(nome)}" autocomplete="nickname">
         <div class="rotulo" style="text-align:left">A tua cor</div>
         <div class="cores">${CORES.map((c) => `<button class="cor ${c === cor ? 'ativa' : ''}" data-acao="cor" data-v="${c}" style="background:${c};${usadas.includes(c) && c !== cor ? 'opacity:.35' : ''}" aria-label="Cor"></button>`).join('')}</div>
+        <div class="rotulo" style="text-align:left">O som da tua campainha</div>
+        <div class="sons">${SONS.map((n, i) => `<button class="${i === somEscolhido() ? 'ativa' : ''}" data-acao="som" data-v="${i}">${n}</button>`).join('')}</div>
         <button class="botao" data-acao="entrar">Entrar no arraial</button>
         <p class="erro">${esc(local.erro)}</p>
       </div></div></div>`;
@@ -1089,7 +1195,7 @@ app.addEventListener('pointerdown', async (ev) => {
   if (b.dataset.toque === 'campainha') {
     if (local.toquei) return;
     local.toquei = true;
-    bip(880); navigator.vibrate?.(40);
+    tocarSom(somEscolhido()); navigator.vibrate?.(40);
     render();
     const { data } = await sb.rpc('cr_tocar', { p_code: code, p_t: t, p_opcao: null });
     if (data && !data.ok && data.motivo !== 'bloqueado') { local.toquei = false; render(); }
@@ -1126,6 +1232,16 @@ app.addEventListener('click', async (ev) => {
       const c = document.getElementById('codigo').value.toUpperCase().replace(/[^A-Z]/g, '');
       if (c.length !== 4) { local.erro = 'O código tem 4 letras.'; return render(true); }
       location.search = '?sala=' + c;
+    } else if (acao === 'som') {
+      guardar('carrega.som', b.dataset.v);
+      tocarSom(b.dataset.v);
+      const nome = document.getElementById('nome')?.value;
+      if (nome != null) guardar('carrega.nome', nome);
+      render(true);
+    } else if (acao === 'opcao-tv') {
+      guardar(b.dataset.v, opcaoTV(b.dataset.v, true) ? '0' : '1');
+      if (b.dataset.v === 'carrega.voz' && opcaoTV('carrega.voz', true)) falar('Olá! Eu sou o Galo de Barcelos.');
+      render(true);
     } else if (acao === 'cor') {
       local.corEscolhida = b.dataset.v;
       const nome = document.getElementById('nome')?.value;
@@ -1138,6 +1254,7 @@ app.addEventListener('click', async (ev) => {
       b.disabled = true;
       const { error } = await sb.rpc('cr_entrar', { p_code: code, p_nome: nome, p_cor: local.corEscolhida });
       if (error) throw error;
+      await sb.rpc('cr_som', { p_code: code, p_som: somEscolhido() });
       bip(520); manterAceso();
       document.activeElement?.blur?.();
       await recarregarJogadores();
@@ -1238,7 +1355,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') manterAceso();
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); telMjEnviar(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); telMjEnviar(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
   setInterval(() => { if (document.visibilityState === 'visible') recarregar(); }, 4000);
   setInterval(sincronizar, 60000);
 }
