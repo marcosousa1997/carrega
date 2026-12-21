@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 10;
+const VERSAO = 11;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -89,7 +89,7 @@ const GALO = `<svg viewBox="0 0 72 72" role="img" aria-label="Galo apresentador"
   <path d="M32 44l-7-4v8zM32 44l7-4v8z" fill="#6FA8FF" stroke="#16133A" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 
 // Ilustrações do Galo: a pose acompanha o momento do jogo
-const POSES = ['neutro', 'fala', 'festa', 'espanto', 'aponta'];
+const POSES = ['neutro', 'fala', 'festa', 'espanto', 'aponta', 'apagao', 'pensa', 'triste', 'sardinha', 'baile', 'pau'];
 POSES.forEach((p) => { const im = new Image(); im.src = `img/galo-${p}.webp`; });
 function poseGalo() {
   if (!sala || sala.fase === 'espera') return 'aponta';
@@ -98,14 +98,19 @@ function poseGalo() {
   if (sala.fase === 'fim') return 'festa';
   if (sala.fase === 'resultado') {
     if (e.tipo === 'minijogo') return (e.mj_res || []).some((r) => r.pts > 0) ? 'festa' : 'espanto';
-    if (e.tipo === 'sardinha') return e.queimou || !e.acertou ? 'espanto' : 'festa';
+    if (e.tipo === 'sardinha') return e.queimou ? 'espanto' : e.acertou ? 'festa' : 'triste';
     const acertou = e.vencedor || Object.values(e.ganhos || {}).some((v) => v > 0) || Object.values(e.alturas || {}).some((v) => v > 0);
-    return acertou ? 'festa' : 'espanto';
+    return acertou ? 'festa' : 'triste';
   }
+  if (e.tipo === 'pau_de_sebo') return 'pau';
   if (t < sala.abre_em) return 'fala';
+  if (sala.fase === 'minijogo') return 'neutro';
+  if (e.tipo === 'falta_de_luz') return 'apagao';
+  if (e.tipo === 'sardinha') return 'sardinha';
+  if (e.tipo === 'baile' && !e.respondente) return 'baile';
   if (e.respondente) return 'aponta';
-  if (e.ultimo_erro && !e.respondente) return 'espanto';
-  return 'neutro';
+  if (e.ultimo_erro) return 'espanto';
+  return 'pensa';
 }
 const galo = (pose = poseGalo()) => `<img class="galo-img" src="img/galo-${pose}.webp" data-pose="${pose}" alt="Galo apresentador" draggable="false">`;
 
