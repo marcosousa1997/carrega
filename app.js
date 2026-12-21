@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
-const VERSAO = 1;
+const VERSAO = 2;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -15,6 +15,12 @@ const LETRAS = ['A', 'B', 'C', 'D'];
 const TIPOS = {
   aquecimento: { nome: 'Aquecimento', regra: 'Todos respondem com os botões coloridos. Cada resposta certa vale 100 pontos.' },
   campainha: { nome: 'Campainha', regra: 'Quem carregar primeiro responde. Certo vale 200; errado tira 100 e ficas de fora dessa pergunta.' },
+  dedo_rapido: { nome: 'Dedo Rápido', regra: 'Todos respondem, mas a pressa conta: os certos ganham 500, 400, 300… pela ordem.' },
+  diz_que_diz: { nome: 'Diz que Diz', regra: 'As respostas aparecem primeiro e a pergunta vai saindo palavra a palavra. Quem arrisca cedo leva até 500; errar tira 100.' },
+  desfolhada: { nome: 'Desfolhada', regra: 'As opções erradas vão caindo. Com 4 opções vale 400, com 3 vale 250 e com 2 vale 100. Errar tira 100.' },
+  falta_de_luz: { nome: 'Falta de Luz', regra: 'Faltou a luz no arraial! O Galo lê a pergunta e as opções em voz alta. Certo vale 200.' },
+  carteirista: { nome: 'Carteirista', regra: 'Todos respondem. Quem acertar mais depressa rouba 200 pontos a quem quiser.' },
+  pau_de_sebo: { nome: 'Final do Pau de Sebo', regra: 'Os pontos viram altura no mastro. A cada pergunta todos escorregam, quem erra escorrega mais e quem cai sai. Ganha quem ficar mais alto!' },
 };
 const PREMIOS = ['um faqueiro', 'um galo de louça', 'um porco de peluche'];
 
@@ -224,24 +230,84 @@ function tvLobby() {
     </div></div>`;
 }
 
+const ordenar = (lista) => [...lista].sort((a, b) => ((b.altura ?? -1) - (a.altura ?? -1)) || (b.pontos - a.pontos));
+const TODOS = (tipo) => tipo && tipo !== 'campainha';
+const PALAVRA_MS = 600;
+
+function palavrasDQD(texto, t) {
+  const pal = String(texto || '').trim().split(/\s+/);
+  const k = Math.max(0, Math.min(pal.length, Math.floor((t - sala.abre_em) / PALAVRA_MS) + 1));
+  const vale = pal.length > 1 ? Math.round((500 - (400 * (Math.max(1, k) - 1)) / (pal.length - 1)) / 10) * 10 : 500;
+  return { mostrado: pal.slice(0, k).join(' '), completo: k >= pal.length, vale };
+}
+
+function valeDesfolhada(t) {
+  const el = t - sala.abre_em;
+  return el < 4000 ? 400 : el < 8000 ? 250 : 100;
+}
+
+// Falta de Luz: o Galo lê a pergunta pela voz portuguesa do browser
+let falouSeq = -1;
+function falar(texto) {
+  try {
+    const s = window.speechSynthesis;
+    if (!s) return;
+    s.cancel();
+    const u = new SpeechSynthesisUtterance(texto);
+    const vozes = s.getVoices();
+    u.voice = vozes.find((v) => v.lang === 'pt-PT') || vozes.find((v) => v.lang?.startsWith('pt')) || null;
+    u.lang = 'pt-PT';
+    u.rate = 0.95;
+    s.speak(u);
+  } catch {}
+}
+function textoFalado(p) {
+  return `${p.texto} ${p.opcoes.map((o, i) => `${LETRAS[i]}: ${o}.`).join(' ')}`;
+}
+
 function fraseGalo() {
   const e = sala.estado || {};
   const t = agora();
+  const eleg = e.elegiveis || jogadores.length;
   if (sala.fase === 'pergunta') {
     if (t < sala.abre_em) return e.intro ? TIPOS[e.tipo]?.regra : 'Atenção…';
-    if (e.tipo === 'aquecimento') return `Já responderam ${e.respondidos || 0} de ${jogadores.length}.`;
+    if (e.tipo === 'falta_de_luz') return 'Faltou a luz! Ouçam com atenção…';
+    if (e.tipo === 'diz_que_diz') return `Diz que diz… quem arrisca agora leva ${palavrasDQD(sala.pergunta?.texto, t).vale}.`;
+    if (e.tipo === 'desfolhada') return `As opções estão a cair. Agora vale ${valeDesfolhada(t)}.`;
+    if (TODOS(e.tipo)) return `Já responderam ${e.respondidos || 0} de ${eleg}.`;
     if (e.respondente) return `${nomeDe(e.respondente)}, desembucha!`;
     if (e.ultimo_erro) return `Errado! ${nomeDe(e.ultimo_erro.jogador)} fica de fora. Mais alguém?`;
     return 'Quem souber, carrega!';
   }
   if (e.vencedor) return `${nomeDe(e.vencedor)} acertou! Mais 200 para a conta.`;
-  if (e.tipo === 'aquecimento') {
+  if (e.tipo === 'carteirista') {
+    if (e.roubo) return `${nomeDe(e.roubo.para)} meteu a mão no bolso de ${nomeDe(e.roubo.de)}: 200 pontos!`;
+    if (e.ladrao) return `${nomeDe(e.ladrao)} foi o mais rápido e é o carteirista. Está a escolher a vítima…`;
+  }
+  if (e.tipo === 'pau_de_sebo') {
+    const caidos = jogadores.filter((j) => j.altura != null && j.altura <= 0 && (e.alturas || {})[j.id] != null);
+    if (caidos.length) return `${caidos.map((j) => j.nome).join(' e ')} ${caidos.length > 1 ? 'caíram' : 'caiu'} do mastro!`;
+    return (e.acertaram || []).length ? 'Quem acertou agarrou-se ao mastro; os outros escorregaram.' : 'Toda a gente escorregou!';
+  }
+  if (TODOS(e.tipo)) {
     const n = (e.acertaram || []).length;
     if (!n) return 'Ninguém acertou. Que vergonha para o arraial!';
     if (n === jogadores.length) return 'Toda a gente acertou. Esta estava fácil.';
-    return `${n === 1 ? 'Só uma pessoa acertou' : n + ' acertaram'}. Mais 100 para cada.`;
+    return `${n === 1 ? 'Só uma pessoa acertou' : n + ' acertaram'}.`;
   }
   return 'Ninguém acertou. Fica para a próxima.';
+}
+
+function mastros(destaque) {
+  const comAltura = jogadores.filter((j) => j.altura != null);
+  const max = Math.max(100, ...comAltura.map((j) => Number(j.altura)));
+  return `<div class="mastros">${jogadores.map((j) => {
+    const h = Math.max(0, Number(j.altura ?? 0));
+    const d = (sala.estado?.alturas || {})[j.id];
+    return `<div class="mastro ${h <= 0 ? 'caiu' : ''} ${j.id === destaque ? 'destaque' : ''}">
+      <div class="pau"><div class="quem" style="bottom:calc((100% - 44px) * ${(h / max).toFixed(3)})">${avatar(j.cor, 44)}</div></div>
+      <div class="nome">${esc(j.nome)}</div><div class="suave">${h <= 0 ? 'caiu' : Math.round(h) + ' m'}${sala.fase === 'resultado' && d != null ? ` <span style="color:${d > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</div></div>`;
+  }).join('')}</div>`;
 }
 
 function tvJogo() {
@@ -253,6 +319,7 @@ function tvJogo() {
       <span class="chip">RONDA ${sala.ronda + 1} · ${tipo.nome.toUpperCase()}</span>
       <span class="suave">Palco do arraial · pergunta ${sala.pergunta_n} de ${ronda.n || '?'}</span></div>
       <div class="suave">Sala <span class="codigo" style="color:var(--texto)">${esc(code)}</span></div></div>`;
+  const rodape = e.tipo === 'pau_de_sebo' ? mastros(e.respondente) : jogadoresTV(e.respondente);
 
   if (sala.fase === 'pergunta' && t < sala.abre_em) {
     const intro = e.intro;
@@ -261,7 +328,7 @@ function tvJogo() {
         ${intro ? `<div class="suave rotulo">Ronda ${sala.ronda + 1}</div><h2>${tipo.nome}</h2>` : `<h2>Pergunta ${sala.pergunta_n}</h2>`}
         <div class="galo">${GALO}<div class="balao">${esc(fraseGalo())}</div></div>
         <div class="grande" id="contagem"></div>
-      </div>${jogadoresTV()}</div>`;
+      </div>${rodape}</div>`;
     agendar(sala.abre_em - t);
     return;
   }
@@ -269,9 +336,14 @@ function tvJogo() {
   const p = sala.pergunta || { opcoes: [] };
   const resultado = sala.fase === 'resultado';
   const certa = e.certa;
+  const escuro = e.tipo === 'falta_de_luz' && !resultado;
+  if (escuro && falouSeq !== sala.seq) { falouSeq = sala.seq; falar(textoFalado(p)); }
+  const removidas = e.removidas || [];
   const opcoes = p.opcoes.map((o, i) => {
-    const cls = resultado ? (i === certa ? 'certa' : 'apagada') : '';
-    return `<div class="opcao ${cls}"><span class="letra" style="background:${OPCORES[i]}">${LETRAS[i]}</span><span>${esc(o)}</span></div>`;
+    let cls = resultado ? (i === certa ? 'certa' : 'apagada') : '';
+    if (!resultado && removidas.includes(i)) cls = 'caiu';
+    const txt = escuro ? '?' : removidas.includes(i) && !resultado ? 'caiu' : esc(o);
+    return `<div class="opcao ${cls}"><span class="letra" style="background:${OPCORES[i]}">${LETRAS[i]}</span><span>${txt}</span></div>`;
   }).join('');
 
   let lado = '';
@@ -279,40 +351,49 @@ function tvJogo() {
     lado = `<div class="cartao"><span class="rotulo">Ordem dos toques</span>
       ${e.ordem.slice(0, 5).map((o, i) => `<div class="linha-ordem"><span class="pos" style="color:${i ? 'var(--suave)' : 'var(--amarelo)'}">${i + 1}.º</span>
       <span class="nome">${esc(o.nome)}</span><span class="suave">${i ? '+' + ((o.ms - e.ordem[0].ms) / 1000).toFixed(3).replace('.', ',') : (o.ms / 1000).toFixed(3).replace('.', ',')} s</span></div>`).join('')}</div>`;
-  } else if (e.tipo === 'aquecimento' && !resultado) {
-    lado = `<div class="cartao"><span class="rotulo">Respostas</span><div class="grande">${e.respondidos || 0}<span class="suave" style="font-size:.5em"> / ${jogadores.length}</span></div></div>`;
+  } else if (TODOS(e.tipo) && !resultado) {
+    lado = `<div class="cartao"><span class="rotulo">Respostas</span><div class="grande">${e.respondidos || 0}<span class="suave" style="font-size:.5em"> / ${e.elegiveis || jogadores.length}</span></div></div>`;
+  } else if (resultado && TODOS(e.tipo) && e.tipo !== 'pau_de_sebo') {
+    const g = Object.entries(e.ganhos || {}).sort((a, b) => b[1] - a[1]);
+    if (g.length) lado = `<div class="cartao"><span class="rotulo">Pontos desta pergunta</span>${g.slice(0, 6).map(([id, v]) => `<div class="linha-ordem"><span class="nome">${esc(nomeDe(id))}</span><span style="color:${v > 0 ? 'var(--verde)' : 'var(--vermelho)'};font-weight:700">${v > 0 ? '+' : ''}${v}</span></div>`).join('')}</div>`;
   }
 
+  let enunciado;
+  if (escuro) enunciado = `<h2 class="pergunta">Faltou a luz!</h2><div><button class="botao secundario" data-acao="repetir">Repetir a pergunta</button></div>`;
+  else if (e.tipo === 'diz_que_diz' && !resultado) enunciado = `<h2 class="pergunta" id="dqd">${esc(palavrasDQD(p.texto, t).mostrado)}</h2>`;
+  else enunciado = `<h2 class="pergunta">${esc(p.texto)}</h2>`;
+
   const botaoSeguinte = resultado ? `<button class="botao" data-acao="seguinte">Seguinte</button>` : '';
-  app.innerHTML = `<div class="tv">${bandeiras()}${topo}
+  app.innerHTML = `<div class="tv ${escuro ? 'apagao' : ''}">${bandeiras()}${topo}
     <div class="meio">
       <div class="esq">
-        <span class="tema">${esc(p.tema)}</span>
-        <h2 class="pergunta">${esc(p.texto)}</h2>
+        <span class="tema">${escuro ? '' : esc(p.tema)}</span>
+        ${enunciado}
         ${resultado ? '' : `<div class="tempo"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>`}
         <div class="opcoes">${opcoes}</div>
       </div>
       <div class="dir">
-        <div class="cartao"><div class="galo">${GALO}<div class="balao">${esc(fraseGalo())}</div></div></div>
+        <div class="cartao"><div class="galo">${GALO}<div class="balao" id="galo-frase">${esc(fraseGalo())}</div></div></div>
         ${lado}
         ${botaoSeguinte}
       </div>
     </div>
-    ${jogadoresTV(e.respondente)}</div>`;
+    ${rodape}</div>`;
   atualizarTempos();
 }
 
 function tvFim() {
-  const ord = [...jogadores].sort((a, b) => b.pontos - a.pontos);
+  const ord = ordenar(jogadores);
+  const final = ord.some((j) => j.altura != null);
   const alturas = ['13vw', '10vw', '8vw'];
   const ordemPodio = [1, 0, 2].filter((i) => ord[i]);
   app.innerHTML = `<div class="tv">${bandeiras()}
     <div class="ecra-centro">
       <h2>${ord[0] ? esc(ord[0].nome) + ' ganhou!' : 'Fim'}</h2>
       <div class="galo">${GALO}<div class="balao">Prémios da quermesse: ${ord.slice(0, 3).map((j, i) => `${esc(j.nome)} leva ${PREMIOS[i]}`).join('; ')}.</div></div>
-      <div class="podio">${ordemPodio.map((i) => `<div class="lugar">${avatar(ord[i].cor, 64)}<strong>${esc(ord[i].nome)}</strong><span class="suave">${ord[i].pontos} pontos</span>
+      <div class="podio">${ordemPodio.map((i) => `<div class="lugar">${avatar(ord[i].cor, 64)}<strong>${esc(ord[i].nome)}</strong><span class="suave">${final ? (ord[i].altura > 0 ? Math.round(ord[i].altura) + ' m no mastro' : 'caiu do mastro') : ord[i].pontos + ' pontos'}</span>
         <div class="bloco" style="height:${alturas[i]}">${i + 1}.º<span class="premio">${PREMIOS[i]}</span></div></div>`).join('')}</div>
-      ${ord.length > 3 ? `<p class="suave">${ord.slice(3).map((j, i) => `${i + 4}.º ${esc(j.nome)} · ${j.pontos}`).join(' · ')}</p>` : ''}
+      ${ord.length > 3 ? `<p class="suave">${ord.slice(3).map((j, i) => `${i + 4}.º ${esc(j.nome)}`).join(' · ')}</p>` : ''}
       ${souHost() ? '<button class="botao" data-acao="outra">Jogar outra vez</button>' : ''}
     </div></div>`;
 }
@@ -334,6 +415,23 @@ function atualizarTempos() {
   if (cont && sala.abre_em) cont.textContent = Math.max(0, Math.ceil((sala.abre_em - t) / 1000)) || '';
   const contTel = document.getElementById('conta-resposta');
   if (contTel && e.resposta_ate) contTel.textContent = `${Math.max(0, Math.ceil((e.resposta_ate - t) / 1000))} s`;
+  if (sala.fase === 'pergunta' && t >= sala.abre_em) {
+    const dqd = document.getElementById('dqd');
+    if (dqd && e.tipo === 'diz_que_diz') {
+      const txt = palavrasDQD(sala.pergunta?.texto, t).mostrado;
+      if (dqd.textContent !== txt) dqd.textContent = txt;
+    }
+    const frase = document.getElementById('galo-frase');
+    if (frase && (e.tipo === 'diz_que_diz' || e.tipo === 'desfolhada')) {
+      const f = fraseGalo();
+      if (frase.textContent !== f) frase.textContent = f;
+    }
+    const vale = document.getElementById('vale');
+    if (vale) {
+      const v = e.tipo === 'diz_que_diz' ? palavrasDQD(sala.pergunta?.texto, t).vale : valeDesfolhada(t);
+      if (vale.textContent !== String(v)) vale.textContent = v;
+    }
+  }
 }
 
 function agendar(ms) {
@@ -353,21 +451,29 @@ function tvConduzir() {
       else if (e.janela_ate && t >= e.janela_ate) chamar('cr_decidir');
       else if (t > sala.fecha_em) chamar('cr_fechar');
       else if (jogadores.length && (e.bloqueados || []).length >= jogadores.length) chamar('cr_fechar');
-    } else if (t > sala.fecha_em || (jogadores.length && (e.respondidos || 0) >= jogadores.length)) {
-      chamar('cr_fechar');
+    } else {
+      const rem = (e.removidas || []).length;
+      if (e.tipo === 'desfolhada' && rem < 2 && t >= sala.abre_em + 4000 * (rem + 1)) chamar('cr_desfolhar');
+      else if (t > sala.fecha_em || ((e.elegiveis || jogadores.length) && (e.respondidos || 0) >= (e.elegiveis || jogadores.length))) chamar('cr_fechar');
     }
   } else if (sala.fase === 'resultado') {
     if (local.resultadoSeq !== sala.seq) { local.resultadoSeq = sala.seq; local.resultadoDesde = Date.now(); }
+    if (e.tipo === 'carteirista' && e.ladrao && !e.roubo) {
+      if (t > e.roubo_ate) chamar('cr_roubar', { p_vitima: null });
+      local.resultadoDesde = Date.now();
+      return;
+    }
     if (Date.now() - local.resultadoDesde > 6500) chamar('cr_proxima');
   }
 }
 
 // ---------- Telemóvel ----------
 function cabecaTel(me, etiqueta) {
-  const ord = [...jogadores].sort((a, b) => b.pontos - a.pontos);
+  const ord = ordenar(jogadores);
   const pos = ord.findIndex((j) => j.id === eu) + 1;
+  const extra = me.altura != null ? ` · ${me.altura > 0 ? Math.round(me.altura) + ' m no mastro' : 'caíste'}` : '';
   return `${bandeiras()}<div class="cabeca">${avatar(me.cor, 48)}
-    <div class="info"><span class="nome">${esc(me.nome)}</span><span class="sub">${me.pontos} pontos${pos ? ` · ${pos}.º lugar` : ''}</span></div>
+    <div class="info"><span class="nome">${esc(me.nome)}</span><span class="sub">${me.pontos} pontos${pos ? ` · ${pos}.º lugar` : ''}${extra}</span></div>
     ${etiqueta ? `<span class="etiqueta">${esc(etiqueta)}</span>` : ''}</div>`;
 }
 
@@ -396,7 +502,7 @@ function renderTel() {
     corpo = `<div class="palco">${avatar(me.cor, 120)}<h2>Estás dentro!</h2><p>Olha para a TV. O jogo começa quando o anfitrião carregar em Começar.</p>
       <p>${jogadores.length} no arraial</p></div>`;
   } else if (sala.fase === 'fim') {
-    const ord = [...jogadores].sort((a, b) => b.pontos - a.pontos);
+    const ord = ordenar(jogadores);
     const pos = ord.findIndex((j) => j.id === eu) + 1;
     corpo = `<div class="palco"><div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
       <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIOS[pos - 1]}` : ''}</p></div>`;
@@ -404,20 +510,22 @@ function renderTel() {
     corpo = `<div class="palco">${e.intro ? `<p>Ronda ${sala.ronda + 1}</p><h2>${tipo?.nome || ''}</h2><p>${esc(tipo?.regra || '')}</p>` : `<h2>Pergunta ${sala.pergunta_n}</h2><p>Prepara-te…</p>`}</div>`;
     agendar(sala.abre_em - t);
   } else if (sala.fase === 'resultado') {
-    const p = sala.pergunta || { opcoes: [] };
-    let ganhou = 0;
-    if (e.tipo === 'aquecimento' && (e.acertaram || []).includes(eu)) ganhou = 100;
-    if (e.vencedor === eu) ganhou = 200;
-    corpo = `<div class="palco"><p>A resposta certa era</p><h2 style="color:${OPCORES[e.certa] || 'inherit'}">${esc(p.opcoes[e.certa] ?? '')}</h2>
-      <div class="grande">${ganhou ? '+' + ganhou : '—'}</div><p>${ganhou ? 'Boa!' : e.vencedor ? `${esc(nomeDe(e.vencedor))} foi mais rápido.` : 'Desta vez não.'}</p></div>`;
-  } else if (e.tipo === 'aquecimento') {
+    corpo = telResultado(me, e);
+  } else if (TODOS(e.tipo)) {
     const p = sala.pergunta;
-    if (local.escolha != null) {
-      corpo = `<div class="palco"><h2>Resposta enviada</h2><p>Escolheste <strong style="color:${OPCORES[local.escolha]}">${LETRAS[local.escolha]} · ${esc(p.opcoes[local.escolha])}</strong></p><p>À espera dos outros…</p></div>`;
+    if (e.tipo === 'pau_de_sebo' && !(me.altura > 0)) {
+      corpo = `<div class="palco"><h2>Caíste do mastro!</h2><p>Agora é só torcer pelos outros.</p></div>`;
+    } else if (local.escolha != null) {
+      const txt = e.tipo === 'falta_de_luz' ? LETRAS[local.escolha] : `${LETRAS[local.escolha]} · ${esc(p.opcoes[local.escolha])}`;
+      corpo = `<div class="palco"><h2>Resposta enviada</h2><p>Escolheste <strong style="color:${OPCORES[local.escolha]}">${txt}</strong></p><p>À espera dos outros…</p></div>`;
     } else if (t > sala.fecha_em) {
       corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
     } else {
-      corpo = `<div class="palco"><div class="pergunta-tel">${esc(p.texto)}</div></div>${botoesResp(p, false)}`;
+      let topoTel;
+      if (e.tipo === 'falta_de_luz') topoTel = `<h2>Faltou a luz!</h2><p>Ouve o Galo e escolhe a letra.</p>`;
+      else if (e.tipo === 'diz_que_diz') topoTel = `<h2>Diz que diz…</h2><p>A pergunta está a sair na TV. Arrisca quando souberes.</p>`;
+      else topoTel = `<div class="pergunta-tel">${esc(p.texto)}</div>`;
+      corpo = `<div class="palco">${topoTel}</div>${botoesResp(p, e)}`;
     }
   } else {
     const bloqueado = (e.bloqueados || []).includes(eu);
@@ -426,7 +534,7 @@ function renderTel() {
       corpo = `<div class="palco"><h2>Erraste!</h2><p>Ficas de fora desta pergunta.</p></div>`;
     } else if (e.respondente === eu) {
       corpo = `<div class="palco"><div class="campainha" style="background:var(--amarelo)">1.º!<small>responde já</small></div>
-        <p>Tens <strong id="conta-resposta"></strong></p></div>${botoesResp(p, true)}`;
+        <p>Tens <strong id="conta-resposta"></strong></p></div>${botoesResp(p, e)}`;
     } else if (e.respondente) {
       corpo = `<div class="palco"><h2>${esc(nomeDe(e.respondente))} está a responder…</h2><p>Se errar, a campainha volta a abrir para quem carregou a seguir.</p></div>`;
     } else if (local.toquei) {
@@ -442,9 +550,39 @@ function renderTel() {
   atualizarTempos();
 }
 
-function botoesResp(p, campainha) {
-  return `<div class="botoes-resp">${p.opcoes.map((o, i) => `<button class="resp" data-toque="resp" data-i="${i}" style="background:${OPCORES[i]}">
-    <span class="letra">${LETRAS[i]}</span><span>${esc(o)}</span></button>`).join('')}</div>`;
+function telResultado(me, e) {
+  const p = sala.pergunta || { opcoes: [] };
+  const certaTxt = `<p>A resposta certa era</p><h2 style="color:${OPCORES[e.certa] || 'inherit'}">${esc(p.opcoes[e.certa] ?? '')}</h2>`;
+  if (e.tipo === 'carteirista' && e.ladrao === eu && !e.roubo) {
+    return `<div class="palco"><h2>És o carteirista!</h2><p>A quem roubas 200 pontos?</p></div>
+      <div class="botoes-resp">${jogadores.filter((j) => j.id !== eu).map((j) => `<button class="resp" data-acao="roubar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}<br>${j.pontos}</button>`).join('')}</div>`;
+  }
+  if (e.tipo === 'pau_de_sebo') {
+    const d = (e.alturas || {})[eu];
+    if (d == null) return `<div class="palco">${certaTxt}<p>Já estavas fora do mastro.</p></div>`;
+    return `<div class="palco">${certaTxt}<div class="grande" style="color:${d > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${d > 0 ? '+' : ''}${d} m</div>
+      <p>${me.altura > 0 ? (d > 0 ? 'Subiste no mastro!' : d > -10 ? 'Escorregaste um bocadinho.' : 'Escorregaste a valer!') : 'Caíste do mastro!'}</p></div>`;
+  }
+  let ganhou = (e.ganhos || {})[eu] || 0;
+  let extra = '';
+  if (e.roubo) {
+    if (e.roubo.de === eu) { extra = `<p>${esc(nomeDe(e.roubo.para))} roubou-te 200 pontos!</p>`; }
+    else if (e.roubo.para === eu) { extra = `<p>Roubaste 200 pontos a ${esc(nomeDe(e.roubo.de))}.</p>`; }
+  } else if (e.tipo === 'carteirista' && e.ladrao) {
+    extra = `<p>${esc(nomeDe(e.ladrao))} está a escolher a quem roubar…</p>`;
+  }
+  const msg = ganhou > 0 ? 'Boa!' : ganhou < 0 ? 'Ai! Erraste.' : e.vencedor ? `${esc(nomeDe(e.vencedor))} foi mais rápido.` : 'Desta vez não.';
+  return `<div class="palco">${certaTxt}<div class="grande" style="color:${ganhou > 0 ? 'var(--verde)' : ganhou < 0 ? 'var(--vermelho)' : 'inherit'}">${ganhou ? (ganhou > 0 ? '+' : '') + ganhou : '—'}</div><p>${msg}</p>${extra}</div>`;
+}
+
+function botoesResp(p, e) {
+  const removidas = e.removidas || [];
+  const soLetras = e.tipo === 'falta_de_luz';
+  return `<div class="botoes-resp">${p.opcoes.map((o, i) => {
+    const caiu = removidas.includes(i);
+    return `<button class="resp" data-toque="resp" data-i="${i}" style="background:${OPCORES[i]}" ${caiu ? 'disabled' : ''}>
+    <span class="letra">${LETRAS[i]}</span><span>${caiu ? 'caiu' : soLetras ? '' : esc(o)}</span></button>`;
+  }).join('')}</div>`;
 }
 
 function telEntrar() {
@@ -479,8 +617,8 @@ app.addEventListener('pointerdown', async (ev) => {
   } else {
     const i = Number(b.dataset.i);
     const e = sala.estado || {};
-    if (e.tipo === 'aquecimento') {
-      if (local.escolha != null) return;
+    if (TODOS(e.tipo)) {
+      if (local.escolha != null || b.disabled) return;
       local.escolha = i;
       bip(700); navigator.vibrate?.(30);
       render();
@@ -531,6 +669,11 @@ app.addEventListener('click', async (ev) => {
       b.disabled = true;
       manterAceso();
       await sb.rpc('cr_proxima', { p_code: code });
+    } else if (acao === 'roubar') {
+      b.disabled = true;
+      await sb.rpc('cr_roubar', { p_code: code, p_vitima: b.dataset.v });
+    } else if (acao === 'repetir') {
+      if (sala?.pergunta) falar(textoFalado(sala.pergunta));
     } else if (acao === 'outra') {
       await sb.rpc('cr_reiniciar', { p_code: code });
     }

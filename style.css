@@ -104,3 +104,18 @@ input { font: inherit; }
 .rodape-tel { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--suave); }
 .ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }
 .grande { font-family: var(--titulo); font-weight: 800; font-size: 64px; line-height: 1; }
+
+/* ---------- Fase B ---------- */
+.opcao.caiu { opacity: .25; text-decoration: line-through; }
+.tv.apagao { background: #07061A; }
+.tv.apagao .opcao { background: #100E2C; }
+.mastros { display: flex; gap: 1vw; align-items: stretch; }
+.mastro { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .3vw; font-size: .9em; }
+.mastro .pau { position: relative; width: 100%; height: 13vw; min-height: 120px; }
+.mastro .pau::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 10px; margin-left: -5px; border-radius: 5px;
+  background: repeating-linear-gradient(180deg, #C9B48F 0 14px, #A88F66 14px 18px); }
+.mastro .quem { position: absolute; left: 50%; transform: translateX(-50%); transition: bottom .8s ease; line-height: 0; }
+.mastro .nome { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mastro.caiu { opacity: .45; }
+.mastro.destaque .nome { color: var(--amarelo); }
+@media (prefers-reduced-motion: reduce) { .mastro .quem { transition: none; } }
