@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 4;
+const VERSAO = 5;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -41,7 +41,7 @@ let sala = null;
 let jogadores = [];
 let offset = 0;
 let canal = null;
-const local = { seq: -1, escolha: null, toquei: false, ordem: [], modoPartida: null, resultadoSeq: -1, resultadoDesde: 0, ocupado: false, erro: '', corEscolhida: null, timer: null };
+const local = { mjCont: 0, mjEnviado: 0, mjSeq: [], mjEscolha: null, mjFeito: -1, mjVivo: [], seq: -1, escolha: null, toquei: false, ordem: [], modoPartida: null, resultadoSeq: -1, resultadoDesde: 0, ocupado: false, erro: '', corEscolhida: null, timer: null };
 
 const agora = () => Date.now() + offset;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -214,6 +214,7 @@ function renderTV() {
   }
   if (sala.fase === 'espera') return tvLobby();
   if (sala.fase === 'fim') return tvFim();
+  if (sala.estado?.tipo === 'minijogo') return tvMinijogo();
   return tvJogo();
 }
 
@@ -235,6 +236,8 @@ function tvLobby() {
         <div class="duracoes">
           ${[['curta', 'Curta · 11 perguntas'], ['normal', 'Normal · 26'], ['longa', 'Longa · 42']].map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}
         </div>
+        <div class="rotulo">Minijogos entre rondas</div>
+        <div class="duracoes"><button data-acao="minijogos" data-v="1" class="${sala.minijogos !== false ? 'ativa' : ''}">Com minijogos</button><button data-acao="minijogos" data-v="0" class="${sala.minijogos === false ? 'ativa' : ''}">Sem minijogos</button></div>
         <div><button class="botao" data-acao="comecar" ${jogadores.length ? '' : 'disabled'}>Começar</button></div>
       </div>
     </div></div>`;
@@ -492,6 +495,7 @@ function atualizarTempos() {
   if (cont && sala.abre_em) cont.textContent = Math.max(0, Math.ceil((sala.abre_em - t) / 1000)) || '';
   const contTel = document.getElementById('conta-resposta');
   if (contTel && e.resposta_ate) contTel.textContent = `${Math.max(0, Math.ceil((e.resposta_ate - t) / 1000))} s`;
+  if (sala.fase === 'minijogo') atualizarMinijogo(t);
   const svgD = document.getElementById('desenho');
   if (svgD && sala.fase === 'pergunta') {
     const ps = svgD.querySelectorAll('path');
@@ -530,6 +534,12 @@ function tvConduzir() {
   if (modo !== 'tv' || !sala || !souHost()) return;
   const t = agora();
   const e = sala.estado || {};
+  if (sala.fase === 'minijogo') { tvMjConduzir(t); return; }
+  if (sala.fase === 'resultado' && e.tipo === 'minijogo') {
+    if (local.resultadoSeq !== sala.seq) { local.resultadoSeq = sala.seq; local.resultadoDesde = Date.now(); }
+    if (Date.now() - local.resultadoDesde > 8000) chamar('cr_proxima');
+    return;
+  }
   if (sala.fase === 'pergunta') {
     if (t < sala.abre_em) return;
     if (e.tipo === 'sardinha') {
@@ -572,6 +582,198 @@ function tvConduzir() {
   }
 }
 
+// ---------- Minijogos das barracas ----------
+const MJ = {
+  foguete: { curto: 'Foguete', nome: 'Foguete', regra: 'O rastilho está aceso. Carrega quando o foguete rebentar: antes do tempo ficas de fora. Os três mais rápidos ganham 300, 200 e 100.' },
+  sacos: { curto: 'Sacos', nome: 'Corrida de Sacos', regra: 'Toca o mais depressa que conseguires para o teu cabeçudo saltar até à meta. Os três primeiros ganham 300, 200 e 100.' },
+  vizinha: { curto: 'Vizinha', nome: 'Não Acordes a Vizinha', regra: 'Cada toque rouba um manjerico. Carrega em GUARDAR antes de ela acordar: quem ainda estiver a roubar perde tudo. Cada manjerico guardado vale 10.' },
+  tiro: { curto: 'Tiro ao Alvo', nome: 'Tiro ao Alvo', regra: 'O patinho vai atravessar a barraca. Dispara quando estiver na mira. Os três mais certeiros ganham 300, 200 e 100.' },
+  sardinhas: { curto: 'Sardinhas', nome: 'Conta as Sardinhas', regra: 'Vão passar sardinhas, bifanas e farturas pela grelha. No fim, diz quantas sardinhas passaram. Acertar vale 300.' },
+  tocata: { curto: 'Tocata', nome: 'Tocata', regra: 'A tocata vai tocar 6 instrumentos. Decora a ordem e repete-a no telemóvel. Cada um certo vale 50.' },
+  roda: { curto: 'Roda', nome: 'Roda da Sorte', regra: 'Escolhe uma cor no telemóvel. Se a roda parar na tua cor, ganhas 300.' },
+};
+const INSTR = ['Bombo', 'Concertina', 'Cavaquinho', 'Ferrinhos'];
+const CORNOMES = ['Azul', 'Laranja', 'Verde', 'Rosa'];
+const BIFANA = `<svg viewBox="0 0 120 60" width="120" height="60" aria-hidden="true"><path d="M10 34 Q60 0 110 34 Z" fill="#E9B872" stroke="#16133A" stroke-width="2.5"/><path d="M12 36 H108 Q100 50 60 50 Q20 50 12 36 Z" fill="#E9B872" stroke="#16133A" stroke-width="2.5"/><path d="M14 35 Q60 44 106 35" stroke="#B5543C" stroke-width="6" fill="none"/></svg>`;
+const FARTURA = `<svg viewBox="0 0 120 60" width="120" height="60" aria-hidden="true"><path d="M10 30 Q40 18 60 30 T110 30" stroke="#D99A4E" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M10 30 Q40 18 60 30 T110 30" stroke="#16133A" stroke-width="2" fill="none" stroke-dasharray="4 6"/></svg>`;
+const PATO = `<svg viewBox="0 0 80 60" width="80" height="60" aria-hidden="true"><path d="M10 40 Q12 22 34 26 Q36 8 52 10 Q64 12 62 24 L74 26 L62 32 Q66 52 40 52 Q14 54 10 40 Z" fill="#FFD45A" stroke="#16133A" stroke-width="2.5"/><circle cx="54" cy="18" r="2.6" fill="#16133A"/></svg>`;
+
+function tvMinijogo() {
+  const e = sala.estado || {};
+  const m = MJ[e.mj] || { nome: 'Minijogo', regra: '' };
+  const t = agora();
+  const resultado = sala.fase === 'resultado';
+  const topo = `<div class="topo"><div style="display:flex;align-items:center;gap:1.2vw"><span class="chip" style="background:var(--vermelho)">BARRACA · ${esc(m.nome.toUpperCase())}</span>
+    <span class="suave">Voltinha à feira</span></div><div class="suave">Sala <span class="codigo" style="color:var(--texto)">${esc(code)}</span></div></div>`;
+  if (!resultado && t < sala.abre_em) {
+    app.innerHTML = `<div class="tv">${bandeiras()}${topo}<div class="ecra-centro"><div class="rotulo">Barraca da feira</div><h2>${esc(m.nome)}</h2>
+      <div class="galo">${GALO}<div class="balao">${esc(m.regra)}</div></div><div class="grande" id="contagem"></div></div>${jogadoresTV()}</div>`;
+    agendar(sala.abre_em - t);
+    return;
+  }
+  const x = local.extraSeq === sala.seq ? (local.extraObj || {}) : {};
+  let palco = '';
+  if (resultado) {
+    const res = e.mj_res || [];
+    const det = (r) => {
+      if (e.mj === 'foguete') return r.fora ? 'cedo demais' : `${(r.ms / 1000).toFixed(3).replace('.', ',')} s depois do PUM`;
+      if (e.mj === 'tiro') return r.fora ? 'falhou' : `a ${Math.abs(r.ms)} ms da mira`;
+      if (e.mj === 'sacos') return `${r.valor ?? 0} saltos`;
+      if (e.mj === 'vizinha') return r.fora ? `apanhado com ${r.valor ?? 0}` : `guardou ${r.valor ?? 0}`;
+      if (e.mj === 'sardinhas') return `disse ${r.valor ?? '—'}`;
+      if (e.mj === 'tocata') return `${(r.pts || 0) / 50} de 6 certos`;
+      if (e.mj === 'roda') return CORNOMES[r.valor] || '';
+      return '';
+    };
+    let titulo = 'Resultados';
+    if (e.mj === 'sardinhas') titulo = `Passaram ${fmtNum(e.mj_valor)} sardinhas`;
+    if (e.mj === 'roda') titulo = `A roda parou no ${CORNOMES[e.mj_valor] || ''}`;
+    if (e.mj === 'tocata') titulo = `A tocata era: ${(e.mj_extra?.seq || []).map((i) => INSTR[i]).join(', ')}`;
+    palco = `<div class="cartao" style="width:min(70vw,900px)"><span class="rotulo">${esc(titulo)}</span>
+      ${res.map((r) => `<div class="linha-ordem"><span class="nome">${esc(nomeDe(r.id))}</span><span class="suave">${esc(det(r))}</span><span style="width:4em;text-align:right;font-weight:700;color:${r.pts ? 'var(--verde)' : 'var(--suave)'}">${r.pts ? '+' + r.pts : '—'}</span></div>`).join('') || '<span class="suave">Ninguém jogou.</span>'}</div>
+      ${e.mj === 'roda' ? rodaSvg(e.mj_valor, true) : ''}`;
+  } else if (e.mj === 'foguete') {
+    palco = `<div class="mj-cena" id="mj-foguete"><div class="foguete-svg">${FOGUETE_SVG}</div><div class="pum">PUM!</div></div><p class="suave">${e.respondidos || 0} já carregaram</p>`;
+  } else if (e.mj === 'sacos' || e.mj === 'vizinha') {
+    const vivo = Object.fromEntries((local.mjVivo || []).map((v) => [v.id, v]));
+    const max = Math.max(e.mj === 'sacos' ? 60 : 40, ...Object.values(vivo).map((v) => Number(v.valor) || 0));
+    palco = `${e.mj === 'vizinha' ? `<div class="vizinha" id="mj-vizinha"><span class="dorme">A vizinha dorme… zzz</span><span class="acordou">ACORDOU!</span></div>` : ''}
+      <div class="pistas">${jogadores.map((j) => { const v = vivo[j.id] || {}; const n = Number(v.valor) || 0; const g = v.dados?.guardou;
+        return `<div class="pista"><span class="nome">${esc(j.nome)}</span><div class="trilho-mj"><div class="quem" style="left:calc((100% - 44px) * ${Math.min(1, n / max).toFixed(3)})">${avatar(j.cor, 40)}</div></div><span class="num">${n}${g ? ' ✓' : ''}</span></div>`; }).join('')}</div>`;
+  } else if (e.mj === 'tiro') {
+    palco = `<div class="mj-cena tiro"><div class="mira"></div><div class="pato" id="mj-pato">${PATO}</div></div><p class="suave">${e.respondidos || 0} já dispararam</p>`;
+  } else if (e.mj === 'sardinhas') {
+    palco = t < e.ver_ate ? `<div class="mj-cena grelha" id="mj-grelha"></div>` : `<div class="ecra-centro"><h2>Quantas sardinhas passaram?</h2><p>${e.respondidos || 0} já responderam</p></div>`;
+  } else if (e.mj === 'tocata') {
+    palco = t < e.ver_ate
+      ? `<div class="tocata">${INSTR.map((n, i) => `<div class="instr" id="instr-${i}" style="--cor:${OPCORES[i]}">${n}</div>`).join('')}</div>`
+      : `<div class="ecra-centro"><h2>Agora repitam no telemóvel!</h2><p>${e.respondidos || 0} já tocaram</p></div>`;
+  } else if (e.mj === 'roda') {
+    palco = `${rodaSvg(null, false)}<p class="suave">${e.respondidos || 0} já escolheram a cor</p>`;
+  }
+  app.innerHTML = `<div class="tv">${bandeiras()}${topo}<div class="ecra-centro" style="gap:1.4vw">${palco}
+    ${resultado ? '<button class="botao" data-acao="seguinte">Seguinte</button>' : `<div class="tempo" style="width:60vw"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>`}
+    </div>${jogadoresTV()}</div>`;
+  atualizarTempos();
+}
+
+const FOGUETE_SVG = `<svg viewBox="0 0 120 200" width="120" height="200" aria-hidden="true"><path d="M60 10 Q90 40 86 120 H34 Q30 40 60 10 Z" fill="#FF6B5E" stroke="#16133A" stroke-width="3"/><circle cx="60" cy="60" r="10" fill="#6FA8FF" stroke="#16133A" stroke-width="3"/><path d="M34 100 L18 140 L34 132 M86 100 L102 140 L86 132" fill="#FFD45A" stroke="#16133A" stroke-width="3"/><path d="M60 120 V170" stroke="#C9B48F" stroke-width="4" stroke-dasharray="6 5"/><circle class="faisca" cx="60" cy="172" r="7" fill="#FFD45A"/></svg>`;
+
+function rodaSvg(vencedora, girar) {
+  const fatias = OPCORES.map((c, i) => {
+    const a0 = (i * Math.PI) / 2 - Math.PI / 2, a1 = a0 + Math.PI / 2;
+    return `<path d="M100 100 L${100 + 90 * Math.cos(a0)} ${100 + 90 * Math.sin(a0)} A90 90 0 0 1 ${100 + 90 * Math.cos(a1)} ${100 + 90 * Math.sin(a1)} Z" fill="${c}" stroke="#16133A" stroke-width="3"/>`;
+  }).join('');
+  const rot = vencedora == null ? 0 : 360 * 5 - (Number(vencedora) * 90 + 45);
+  return `<div class="roda"><svg viewBox="0 0 200 200" width="260" height="260" aria-hidden="true"><g class="${girar ? 'gira' : ''}" style="transform-origin:100px 100px;transform:rotate(${girar ? rot : 0}deg)">${fatias}</g>
+    <circle cx="100" cy="100" r="10" fill="#F7F4FF" stroke="#16133A" stroke-width="3"/><path d="M100 4 L90 -12 H110 Z" transform="translate(0 14)" fill="#F7F4FF" stroke="#16133A" stroke-width="2"/></svg></div>`;
+}
+
+function atualizarMinijogo(t) {
+  const e = sala.estado || {};
+  const x = local.extraSeq === sala.seq ? (local.extraObj || {}) : {};
+  if (e.mj === 'foguete') {
+    const c = document.getElementById('mj-foguete');
+    if (c) c.classList.toggle('rebentou', x.valor != null && t >= x.valor);
+  } else if (e.mj === 'vizinha') {
+    const c = document.getElementById('mj-vizinha');
+    if (c) c.classList.toggle('acordada', x.valor != null && t >= x.valor);
+  } else if (e.mj === 'tiro') {
+    const p = document.getElementById('mj-pato');
+    if (p && x.valor != null) p.style.left = `calc(${Math.max(-10, Math.min(110, 50 + ((t - x.valor) / 2000) * 50))}% - 40px)`;
+  } else if (e.mj === 'sardinhas') {
+    const g = document.getElementById('mj-grelha');
+    const itens = x.itens || [];
+    if (g && itens.length) {
+      const k = Math.floor((t - sala.abre_em) / 600);
+      const it = itens[k];
+      const chave = it ? `${k}` : 'fim';
+      if (g.dataset.k !== chave) {
+        g.dataset.k = chave;
+        g.innerHTML = it ? `<div class="item">${it === 'sardinha' ? SARDINHA : it === 'bifana' ? BIFANA : FARTURA}</div>` : '';
+      }
+    }
+  } else if (e.mj === 'tocata') {
+    const seq = x.seq || [];
+    const k = Math.floor((t - sala.abre_em) / 700);
+    const dentro = (t - sala.abre_em) % 700 < 500;
+    INSTR.forEach((_, i) => document.getElementById(`instr-${i}`)?.classList.toggle('aceso', k >= 0 && k < seq.length && dentro && seq[k] === i));
+  }
+}
+
+function telMinijogo(me) {
+  const e = sala.estado || {};
+  const m = MJ[e.mj] || { nome: '', regra: '' };
+  const t = agora();
+  if (sala.fase === 'resultado') {
+    const g = (e.ganhos || {})[eu] || 0;
+    const meu = (e.mj_res || []).find((r) => r.id === eu);
+    return `<div class="palco"><p>${esc(m.nome)}</p><div class="grande" style="color:${g ? 'var(--verde)' : 'inherit'}">${g ? '+' + g : '—'}</div><p>${meu?.fora ? (e.mj === 'vizinha' ? 'A vizinha apanhou-te!' : e.mj === 'foguete' ? 'Carregaste cedo demais!' : 'Falhaste o alvo!') : g ? 'Boa!' : 'Desta vez não.'}</p></div>`;
+  }
+  if (t < sala.abre_em) {
+    agendar(sala.abre_em - t);
+    return `<div class="palco"><p>Barraca da feira</p><h2>${esc(m.nome)}</h2><p>${esc(m.regra)}</p></div>`;
+  }
+  const botaoGrande = (txt, sub, cor) => `<button class="campainha" data-toque="mj" style="background:${cor}">${txt}<small>${sub}</small></button>`;
+  if (e.mj === 'foguete' || e.mj === 'tiro') {
+    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Já está!</h2><p>Olha para a TV.</p></div>`;
+    return `<div class="palco">${botaoGrande(e.mj === 'foguete' ? 'PUM!' : 'DISPARA!', e.mj === 'foguete' ? 'só quando rebentar' : 'quando estiver na mira', me.cor)}</div>`;
+  }
+  if (e.mj === 'sacos') {
+    if (t > sala.fecha_em) return `<div class="palco"><h2>Meta!</h2><p>${local.mjCont} saltos</p></div>`;
+    return `<div class="palco">${botaoGrande('SALTA!', 'toca, toca, toca', me.cor)}<div class="grande" id="mj-cont">${local.mjCont}</div></div>`;
+  }
+  if (e.mj === 'vizinha') {
+    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Guardaste ${local.mjCont} manjericos</h2><p>Agora é esperar que os outros sejam apanhados.</p></div>`;
+    return `<div class="palco">${botaoGrande('ROUBA!', 'um manjerico por toque', me.cor)}<div class="grande" id="mj-cont">${local.mjCont}</div></div>
+      <button class="botao" data-acao="mj-guardar" style="width:100%">GUARDAR</button>`;
+  }
+  if (e.mj === 'sardinhas') {
+    if (t < e.ver_ate) { agendar(e.ver_ate - t); return `<div class="palco">${SARDINHA}<h2>Conta as sardinhas na TV!</h2><p>Só as sardinhas. Bifanas e farturas não contam.</p></div>`; }
+    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Resposta enviada</h2></div>`;
+    return `<div class="palco"><h2>Quantas sardinhas?</h2><div class="form-tel"><input class="campo" id="mj-num" inputmode="numeric" placeholder="Número" autocomplete="off"><button class="botao" data-acao="mj-numero">Enviar</button></div></div>`;
+  }
+  if (e.mj === 'tocata') {
+    if (t < e.ver_ate) { agendar(e.ver_ate - t); return `<div class="palco"><h2>Decora a tocata!</h2><p>Olha para a TV: vão tocar 6 instrumentos.</p></div>`; }
+    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Tocata enviada</h2><p>${local.mjSeq.map((i) => INSTR[i]).join(', ')}</p></div>`;
+    return `<div class="palco"><h2>Repete a tocata</h2><p>${local.mjSeq.length} de ${e.comprimento || 6}</p></div>
+      <div class="botoes-resp">${INSTR.map((n, i) => `<button class="resp" data-toque="mj-instr" data-i="${i}" style="background:${OPCORES[i]}">${n}</button>`).join('')}</div>`;
+  }
+  if (e.mj === 'roda') {
+    if (t > sala.fecha_em) return `<div class="palco"><h2>A roda vai girar…</h2></div>`;
+    return `<div class="palco"><h2>Em que cor apostas?</h2><p>${local.mjEscolha != null ? 'Escolheste ' + CORNOMES[local.mjEscolha] + '. Podes mudar.' : 'Escolhe uma.'}</p></div>
+      <div class="botoes-resp">${CORNOMES.map((n, i) => `<button class="resp ${local.mjEscolha === i ? 'escolhida' : ''}" data-toque="mj-cor" data-i="${i}" style="background:${OPCORES[i]}">${n}</button>`).join('')}</div>`;
+  }
+  return '';
+}
+
+// Envio periódico dos toques na Corrida de Sacos e na Vizinha
+function telMjEnviar(final = false) {
+  if (modo !== 'jogador' || !sala || sala.fase !== 'minijogo') return;
+  const mj = sala.estado?.mj;
+  if (mj !== 'sacos' && mj !== 'vizinha') return;
+  if (local.mjFeito === sala.seq) return;
+  if (local.mjCont === local.mjEnviado && !final) return;
+  if (!final && Date.now() - (local.mjUltimo || 0) < 350) return;
+  local.mjUltimo = Date.now(); local.mjEnviado = local.mjCont;
+  sb.rpc('cr_mj', { p_code: code, p_t: agora(), p_valor: local.mjCont, p_dados: null });
+}
+
+// Ecrã principal: acompanha as corridas e fecha o minijogo
+async function tvMjConduzir(t) {
+  const e = sala.estado || {};
+  if ((e.mj === 'sacos' || e.mj === 'vizinha') && Date.now() - (local.mjPoll || 0) > 450) {
+    local.mjPoll = Date.now();
+    const { data } = await sb.rpc('cr_mj_estado', { p_code: code });
+    if (Array.isArray(data)) { local.mjVivo = data; if (sala?.fase === 'minijogo') render(); }
+  }
+  if (t < sala.abre_em) return;
+  const x = local.extraSeq === sala.seq ? (local.extraObj || {}) : {};
+  const umToque = ['foguete', 'tiro', 'sardinhas', 'tocata'].includes(e.mj);
+  const depoisSegredo = e.mj !== 'foguete' || (x.valor != null && t > x.valor + 300);
+  if (t > sala.fecha_em || (umToque && depoisSegredo && (e.respondidos || 0) >= (e.elegiveis || jogadores.length))) chamar('cr_mj_fechar');
+}
+
 // ---------- Telemóvel ----------
 function cabecaTel(me, etiqueta) {
   const ord = ordenar(jogadores);
@@ -597,7 +799,7 @@ function renderTel() {
     return;
   }
   if (!me) return telEntrar();
-  if (sala.seq !== local.seq) { local.seq = sala.seq; local.escolha = null; local.toquei = false; local.ordem = []; local.modoPartida = null; }
+  if (sala.seq !== local.seq) { local.seq = sala.seq; local.escolha = null; local.toquei = false; local.ordem = []; local.modoPartida = null; local.mjCont = 0; local.mjEnviado = 0; local.mjSeq = []; local.mjEscolha = null; }
   const e = sala.estado || {};
   const tipo = TIPOS[e.tipo];
   const t = agora();
@@ -611,6 +813,8 @@ function renderTel() {
     const pos = ord.findIndex((j) => j.id === eu) + 1;
     corpo = `<div class="palco"><div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
       <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIOS[pos - 1]}` : ''}</p></div>`;
+  } else if (e.tipo === 'minijogo') {
+    corpo = telMinijogo(me);
   } else if (sala.fase === 'pergunta' && t < sala.abre_em) {
     corpo = `<div class="palco">${e.intro ? `<p>Ronda ${sala.ronda + 1}</p><h2>${tipo?.nome || ''}</h2><p>${esc(tipo?.regra || '')}</p>` : `<h2>Pergunta ${sala.pergunta_n}</h2><p>Prepara-te…</p>`}</div>`;
     agendar(sala.abre_em - t);
@@ -674,7 +878,8 @@ function renderTel() {
         <p>${e.tipo === 'baile' ? 'Ouve a música na TV' : e.tipo === 'risca' ? 'Olha para o desenho na TV' : 'Olha para a pergunta na TV'}</p></div>`;
     }
   }
-  app.innerHTML = `<div class="tel">${cabecaTel(me, tipo && sala.fase !== 'espera' && sala.fase !== 'fim' ? tipo.nome : '')}${corpo}${rodapeTel()}</div>`;
+  const etiqueta = e.tipo === 'minijogo' ? (MJ[e.mj]?.curto || '') : tipo && sala.fase !== 'espera' && sala.fase !== 'fim' ? tipo.nome : '';
+  app.innerHTML = `<div class="tel">${cabecaTel(me, etiqueta)}${corpo}${rodapeTel()}</div>`;
   atualizarTempos();
 }
 
@@ -756,7 +961,15 @@ function desenhoSvg(completo) {
 
 // O ecrã principal vai buscar a música ou o desenho da pergunta (só ele os pode ver)
 async function prepararExtra() {
-  if (modo !== 'tv' || !sala || !souHost() || !['pergunta', 'resultado'].includes(sala.fase)) return;
+  if (modo !== 'tv' || !sala || !souHost() || !['pergunta', 'resultado', 'minijogo'].includes(sala.fase)) return;
+  if (sala.estado?.tipo === 'minijogo') {
+    if (local.extraSeq === sala.seq) return;
+    local.extraSeq = sala.seq; local.extraObj = null; local.mjVivo = [];
+    const seq = sala.seq;
+    const { data } = await sb.rpc('cr_extra', { p_code: code });
+    if (seq === sala.seq) { local.extraObj = data || {}; render(); }
+    return;
+  }
   const f = sala.estado?.formato;
   if (f !== 'musica' && f !== 'desenho') return;
   if (local.extraSeq === sala.seq) return;
@@ -826,6 +1039,41 @@ app.addEventListener('pointerdown', async (ev) => {
   if (!b || !sala) return;
   ev.preventDefault();
   const t = agora();
+  if (b.dataset.toque === 'mj') {
+    const mj = sala.estado?.mj;
+    if (mj === 'sacos' || mj === 'vizinha') {
+      if (t > sala.fecha_em || local.mjFeito === sala.seq) return;
+      local.mjCont += 1;
+      bip(500 + (local.mjCont % 5) * 60, 0.03);
+      const c = document.getElementById('mj-cont');
+      if (c) c.textContent = local.mjCont;
+      return;
+    }
+    if (local.mjFeito === sala.seq) return;
+    local.mjFeito = sala.seq;
+    bip(900); navigator.vibrate?.(40);
+    render(true);
+    await sb.rpc('cr_mj', { p_code: code, p_t: t, p_valor: null, p_dados: null });
+    return;
+  }
+  if (b.dataset.toque === 'mj-instr') {
+    if (local.mjFeito === sala.seq) return;
+    local.mjSeq.push(Number(b.dataset.i));
+    bip(330 + Number(b.dataset.i) * 110, 0.12);
+    if (local.mjSeq.length >= (sala.estado?.comprimento || 6)) {
+      local.mjFeito = sala.seq;
+      render(true);
+      await sb.rpc('cr_mj', { p_code: code, p_t: t, p_valor: null, p_dados: { seq: local.mjSeq } });
+    } else render(true);
+    return;
+  }
+  if (b.dataset.toque === 'mj-cor') {
+    local.mjEscolha = Number(b.dataset.i);
+    bip(600);
+    render(true);
+    await sb.rpc('cr_mj', { p_code: code, p_t: t, p_valor: local.mjEscolha, p_dados: null });
+    return;
+  }
   if (b.dataset.toque === 'ordem') {
     const i = Number(b.dataset.i);
     if (local.escolha != null || local.ordem.includes(i)) return;
@@ -900,6 +1148,21 @@ app.addEventListener('click', async (ev) => {
       b.disabled = true;
       manterAceso();
       await sb.rpc('cr_proxima', { p_code: code });
+    } else if (acao === 'mj-guardar') {
+      if (local.mjFeito === sala.seq) return;
+      local.mjFeito = sala.seq;
+      bip(400, 0.2);
+      render(true);
+      await sb.rpc('cr_mj', { p_code: code, p_t: agora(), p_valor: local.mjCont, p_dados: { guardar: true } });
+    } else if (acao === 'mj-numero') {
+      const v = Number(document.getElementById('mj-num')?.value);
+      if (!Number.isFinite(v)) return;
+      local.mjFeito = sala.seq;
+      document.activeElement?.blur?.();
+      render(true);
+      await sb.rpc('cr_mj', { p_code: code, p_t: agora(), p_valor: v, p_dados: null });
+    } else if (acao === 'minijogos') {
+      await sb.rpc('cr_config_mj', { p_code: code, p_ligado: b.dataset.v === '1' });
     } else if (acao === 'apostar') {
       bip(500);
       await sb.rpc('cr_apostar', { p_code: code, p_valor: Number(b.dataset.v) });
@@ -975,7 +1238,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') manterAceso();
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); telMjEnviar(); }, 100);
   setInterval(() => { if (document.visibilityState === 'visible') recarregar(); }, 4000);
   setInterval(sincronizar, 60000);
 }

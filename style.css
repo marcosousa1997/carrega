@@ -131,3 +131,42 @@ input { font: inherit; }
 .folha svg { height: 100%; width: auto; }
 .folha path { fill: none; stroke: #1A1830; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .folha p { color: #5A4E3A; }
+
+/* ---------- Minijogos das barracas ---------- */
+.mj-cena { position: relative; width: min(60vw, 760px); height: 20vw; min-height: 200px; background: var(--cartao); border: 3px solid var(--linha); border-radius: 24px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.foguete-svg svg { height: 16vw; min-height: 160px; width: auto; }
+.faisca { animation: faisca .25s infinite alternate; }
+@keyframes faisca { to { r: 4; fill: var(--laranja); } }
+.pum { position: absolute; font-family: var(--titulo); font-weight: 800; font-size: 9vw; color: var(--amarelo); opacity: 0; transform: scale(.6); transition: opacity .15s, transform .15s; }
+.rebentou .pum { opacity: 1; transform: scale(1); }
+.rebentou .foguete-svg { opacity: .15; }
+.vizinha { font-family: var(--titulo); font-weight: 800; font-size: 2.6vw; padding: .5em 1.2em; border-radius: 999px; background: var(--cartao); border: 3px solid var(--linha); }
+.vizinha .acordou { display: none; color: var(--vermelho); }
+.vizinha.acordada { border-color: var(--vermelho); }
+.vizinha.acordada .dorme { display: none; }
+.vizinha.acordada .acordou { display: inline; }
+.pistas { width: min(70vw, 900px); display: flex; flex-direction: column; gap: .8vw; }
+.pista { display: grid; grid-template-columns: 10em 1fr 4em; align-items: center; gap: 1vw; }
+.pista .nome { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pista .num { font-family: var(--titulo); font-weight: 800; font-size: 1.6em; text-align: right; }
+.trilho-mj { position: relative; height: 48px; border-radius: 999px; background: var(--cartao); border: 2px dashed var(--linha); }
+.trilho-mj .quem { position: absolute; top: 2px; transition: left .4s; }
+.tiro .mira { position: absolute; left: 50%; top: 50%; width: 9vw; height: 9vw; min-width: 90px; min-height: 90px; transform: translate(-50%, -50%); border: 4px solid var(--vermelho); border-radius: 50%; box-shadow: inset 0 0 0 2.5vw transparent, 0 0 0 6px rgba(255,107,94,.2); }
+.tiro .mira::before, .tiro .mira::after { content: ''; position: absolute; background: var(--vermelho); }
+.tiro .mira::before { left: 50%; top: -20%; bottom: -20%; width: 3px; transform: translateX(-50%); }
+.tiro .mira::after { top: 50%; left: -20%; right: -20%; height: 3px; transform: translateY(-50%); }
+.tiro .pato { position: absolute; top: calc(50% - 30px); left: -80px; }
+.grelha { background: repeating-linear-gradient(90deg, var(--cartao) 0 22px, var(--linha) 22px 26px); }
+.grelha .item { animation: passa .6s linear both; }
+.grelha .item svg { width: 12vw; height: auto; min-width: 120px; }
+@keyframes passa { from { transform: translateX(26vw); } to { transform: translateX(-26vw); } }
+.tocata { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4vw; width: min(76vw, 1000px); }
+.instr { aspect-ratio: 1; border-radius: 24px; background: var(--cartao); border: 4px solid var(--cor); display: flex; align-items: center; justify-content: center; font-family: var(--titulo); font-weight: 800; font-size: 2vw; color: var(--cor); transition: background .1s, color .1s; }
+.instr.aceso { background: var(--cor); color: var(--noite); }
+.roda svg { width: 18vw; height: 18vw; min-width: 200px; min-height: 200px; overflow: visible; }
+.roda .gira { animation: girar 4s cubic-bezier(.15,.7,.2,1) both; }
+@keyframes girar { from { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .roda .gira, .grelha .item, .faisca { animation: none; }
+  .trilho-mj .quem, .pum { transition: none; }
+}
