@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 14;
+const VERSAO = 16;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -78,7 +78,8 @@ function figura(cor, alt = 64) {
   return n ? `<img class="cab-corpo" src="img/cab-${n}.webp" alt="" draggable="false" style="height:${alt}px">` : avatar(cor, Math.round(alt * 0.75));
 }
 // Emblemas das rondas (os que ainda não existem não aparecem)
-const EMBLEMAS = new Set(['aquecimento', 'campainha', 'dedo_rapido', 'diz_que_diz', 'desfolhada', 'falta_de_luz']);
+const EMBLEMAS = new Set(['aquecimento', 'campainha', 'dedo_rapido', 'diz_que_diz', 'desfolhada', 'falta_de_luz', 'baile', 'risca', 'pau_de_sebo']);
+const PREMIO_IMG = ['faqueiro', 'galo', 'porco'];
 const emblema = (tipo, cls = '') => EMBLEMAS.has(tipo) ? `<img class="emblema ${cls}" src="img/ronda-${tipo.replace(/_/g, '-')}.webp" alt="" draggable="false">` : '';
 function avatar(cor, tam = 48) {
   const n = cabDe(cor);
@@ -717,7 +718,7 @@ function tvJogo() {
       <span class="chip">${emblema(e.tipo, 'mini')}RONDA ${sala.ronda + 1} · ${tipo.nome.toUpperCase()}</span>
       <span class="suave">Palco do arraial · pergunta ${sala.pergunta_n} de ${ronda.n || '?'}</span></div>
       <div class="suave">Sala <span class="codigo" style="color:var(--texto)">${esc(code)}</span></div></div>`;
-  const rodape = e.tipo === 'pau_de_sebo' ? mastros(e.respondente) : jogadoresTV(e.respondente);
+  const rodape = e.tipo === 'pau_de_sebo' && !(e.intro && agora() < sala.abre_em) ? mastros(e.respondente) : jogadoresTV(e.respondente);
 
   if (sala.fase === 'pergunta' && t < sala.abre_em) {
     const intro = e.intro;
@@ -836,7 +837,7 @@ function tvFim() {
       <div class="podio2">
         <div class="palco-podio"><img class="podio-img" src="img/podio.webp" alt="">
           ${ordemPodio.map((i) => `<div class="no-podio p${i}" style="--d:${[1.0, 0.6, 0.2][i]}s">${figura(ord[i].cor, 150)}</div>`).join('')}</div>
-        <div class="podio-legendas">${[1, 0, 2].map((i) => ord[i] ? `<div class="leg" style="--d:${[1.0, 0.6, 0.2][i]}s"><b>${i + 1}.º ${esc(ord[i].nome)}</b><span class="suave">${final ? (ord[i].altura > 0 ? Math.round(ord[i].altura) + ' m no mastro' : 'caiu do mastro') : ord[i].pontos + ' pontos'}</span><span class="premio">${PREMIOS[i]}</span></div>` : '<div class="leg"></div>').join('')}</div>
+        <div class="podio-legendas">${[1, 0, 2].map((i) => ord[i] ? `<div class="leg" style="--d:${[1.0, 0.6, 0.2][i]}s"><b>${i + 1}.º ${esc(ord[i].nome)}</b><span class="suave">${final ? (ord[i].altura > 0 ? Math.round(ord[i].altura) + ' m no mastro' : 'caiu do mastro') : ord[i].pontos + ' pontos'}</span><img class="premio-img" src="img/premio-${PREMIO_IMG[i]}.webp" alt=""><span class="premio">${PREMIOS[i]}</span></div>` : '<div class="leg"></div>').join('')}</div>
       </div>
       ${ord.length > 3 ? `<p class="suave">${ord.slice(3).map((j, i) => `${i + 4}.º ${esc(j.nome)}`).join(' · ')}</p>` : ''}
       ${souHost() ? '<button class="botao" data-acao="outra">Jogar outra vez</button>' : ''}
@@ -1200,7 +1201,7 @@ function renderTel() {
     const ord = ordenar(jogadores);
     const pos = ord.findIndex((j) => j.id === eu) + 1;
     corpo = `<div class="palco">${figura(me.cor, 200)}<div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
-      <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIOS[pos - 1]}` : ''}</p></div>`;
+      <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIOS[pos - 1]}` : ''}</p>${pos <= 3 ? `<img class="premio-img tel-premio" src="img/premio-${PREMIO_IMG[pos - 1]}.webp" alt="">` : ''}</div>`;
   } else if (e.tipo === 'minijogo') {
     corpo = telMinijogo(me);
   } else if (sala.fase === 'pergunta' && t < sala.abre_em) {

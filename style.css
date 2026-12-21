@@ -330,7 +330,7 @@ input { font: inherit; }
 /* ---------- Galo ilustrado ---------- */
 .galo .galo-img { height: 7.5vw; min-height: 70px; width: auto; flex: none; transform-origin: 50% 100%; -webkit-user-drag: none; }
 .ecra-centro .galo .galo-img { height: 11vw; min-height: 96px; }
-.ecra-centro.fim .galo .galo-img { height: 9vw; }
+.ecra-centro.fim .galo .galo-img { height: 7vw; }
 .lobby .galo .galo-img { height: 8.5vw; }
 .galo-inicio { height: 150px; }
 .galo-inicio.pequeno { height: 110px; }
@@ -369,16 +369,18 @@ input { font: inherit; }
 .manj { height: 1.3em; width: auto; vertical-align: -.25em; margin-right: .2em; }
 .conta-manj { display: flex; align-items: center; gap: 10px; }
 .conta-manj .manj { height: 64px; }
-.podio2 { display: flex; flex-direction: column; align-items: center; gap: .8vw; margin-top: 7vw; }
-.palco-podio { position: relative; width: 34vw; aspect-ratio: 800 / 480; }
+.podio2 { display: flex; flex-direction: column; align-items: center; gap: .4vw; margin-top: 5vw; }
+.palco-podio { position: relative; width: 26vw; aspect-ratio: 800 / 480; }
 .podio-img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .no-podio { position: absolute; transform: translateX(-50%); line-height: 0; }
 .no-podio.p0 { left: 50%; bottom: 92%; } .no-podio.p1 { left: 18%; bottom: 67%; } .no-podio.p2 { left: 82%; bottom: 56%; }
-.no-podio .cab-corpo { height: 9vw !important; }
-.no-podio.p1 .cab-corpo { height: 7.6vw !important; } .no-podio.p2 .cab-corpo { height: 7vw !important; }
+.no-podio .cab-corpo { height: 7.6vw !important; }
+.no-podio.p1 .cab-corpo { height: 6.6vw !important; } .no-podio.p2 .cab-corpo { height: 6vw !important; }
 .podio-legendas { display: grid; grid-template-columns: repeat(3, 1fr); width: 40vw; text-align: center; gap: 1vw; }
 .podio-legendas .leg { display: flex; flex-direction: column; gap: .2vw; }
-.podio-legendas b { font-family: var(--titulo); font-size: 1.5vw; }
+.podio-legendas b { font-family: var(--titulo); font-size: 1.4vw; }
+.ecra-centro.fim { gap: .6vw; }
+.ecra-centro.fim h2.vencedor { font-size: 4vw; margin: 0; }
 .podio-legendas .premio { font-size: 1vw; color: var(--amarelo); }
 @media (prefers-reduced-motion: no-preference) {
   .entra .podio-img { transform-origin: 50% 100%; animation: ergue .7s cubic-bezier(.2,1.3,.4,1) .2s both; }
@@ -389,10 +391,15 @@ input { font: inherit; }
 
 /* ---------- Emblemas das rondas ---------- */
 .emblema { display: block; -webkit-user-drag: none; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .35)); }
-.emblema.grande { width: 10vw; height: 10vw; min-width: 96px; min-height: 96px; flex: none; object-fit: contain; }
+.emblema.grande { width: 8.5vw; height: 8.5vw; min-width: 96px; min-height: 96px; flex: none; object-fit: contain; }
 .emblema.emb-tel { width: 120px; height: 120px; flex: none; object-fit: contain; align-self: center; }
 .chip .emblema.mini { display: inline-block; width: 1.9em; height: 1.9em; margin: -.55em .45em -.55em -.6em; vertical-align: middle; filter: none; }
 @media (prefers-reduced-motion: no-preference) {
   .entra .emblema.grande, .tel.entra .emblema.emb-tel { animation: emblema .8s cubic-bezier(.2,1.5,.4,1) both; }
   @keyframes emblema { from { opacity: 0; transform: scale(.2) rotate(-200deg); } }
+}
+.podio-legendas .premio-img { height: 3.4vw; width: auto; margin: .3vw auto 0; display: block; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+.premio-img.tel-premio { height: 110px; width: auto; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .35)); }
+@media (prefers-reduced-motion: no-preference) {
+  .entra .podio-legendas .premio-img, .tel.entra .tel-premio { animation: pop .6s cubic-bezier(.2,1.7,.4,1) both; animation-delay: calc(var(--d, 0s) + 1s); }
 }
