@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 12;
+const VERSAO = 13;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -71,7 +71,7 @@ function bandeiras() {
 }
 
 // Cabeçudos ilustrados: cada cor do jogo tem a sua personagem (as que ainda não existem usam o boneco simples)
-const CABS = { '#6FA8FF': 'azul', '#FF9F4A': 'laranja', '#5ED39A': 'verde', '#FF7EB6': 'rosa', '#B79CFF': 'lilas', '#FFD45A': 'amarelo' };
+const CABS = { '#6FA8FF': 'azul', '#FF9F4A': 'laranja', '#5ED39A': 'verde', '#FF7EB6': 'rosa', '#B79CFF': 'lilas', '#FFD45A': 'amarelo', '#4FD1D9': 'turquesa', '#FF6B5E': 'vermelho' };
 const cabDe = (cor) => CABS[String(cor || '').toUpperCase()];
 function figura(cor, alt = 64) {
   const n = cabDe(cor);
@@ -830,8 +830,11 @@ function tvFim() {
       <h2 class="vencedor">${ord[0] ? esc(ord[0].nome) + ' ganhou!' : 'Fim'}</h2>
       <div class="galo">${galo()}<div class="balao">Prémios da quermesse: ${ord.slice(0, 3).map((j, i) => `${esc(j.nome)} leva ${PREMIOS[i]}`).join('; ')}.</div></div>
       <div class="raios" aria-hidden="true"></div>
-      <div class="podio">${ordemPodio.map((i) => `<div class="lugar" style="--d:${[1.0, 0.6, 0.2][i]}s">${figura(ord[i].cor, [150, 120, 105][i])}<strong>${esc(ord[i].nome)}</strong><span class="suave">${final ? (ord[i].altura > 0 ? Math.round(ord[i].altura) + ' m no mastro' : 'caiu do mastro') : ord[i].pontos + ' pontos'}</span>
-        <div class="bloco" style="height:${alturas[i]}">${i + 1}.º<span class="premio">${PREMIOS[i]}</span></div></div>`).join('')}</div>
+      <div class="podio2">
+        <div class="palco-podio"><img class="podio-img" src="img/podio.webp" alt="">
+          ${ordemPodio.map((i) => `<div class="no-podio p${i}" style="--d:${[1.0, 0.6, 0.2][i]}s">${figura(ord[i].cor, 150)}</div>`).join('')}</div>
+        <div class="podio-legendas">${[1, 0, 2].map((i) => ord[i] ? `<div class="leg" style="--d:${[1.0, 0.6, 0.2][i]}s"><b>${i + 1}.º ${esc(ord[i].nome)}</b><span class="suave">${final ? (ord[i].altura > 0 ? Math.round(ord[i].altura) + ' m no mastro' : 'caiu do mastro') : ord[i].pontos + ' pontos'}</span><span class="premio">${PREMIOS[i]}</span></div>` : '<div class="leg"></div>').join('')}</div>
+      </div>
       ${ord.length > 3 ? `<p class="suave">${ord.slice(3).map((j, i) => `${i + 4}.º ${esc(j.nome)}`).join(' · ')}</p>` : ''}
       ${souHost() ? '<button class="botao" data-acao="outra">Jogar outra vez</button>' : ''}
     </div></div>`;
@@ -1012,9 +1015,11 @@ function tvMinijogo() {
   } else if (e.mj === 'sacos' || e.mj === 'vizinha') {
     const vivo = Object.fromEntries((local.mjVivo || []).map((v) => [v.id, v]));
     const max = Math.max(e.mj === 'sacos' ? 60 : 40, ...Object.values(vivo).map((v) => Number(v.valor) || 0));
-    palco = `${e.mj === 'vizinha' ? `<div class="vizinha" id="mj-vizinha"><span class="dorme">A vizinha dorme<span class="zz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span></span><span class="acordou">ACORDOU!</span></div>` : ''}
+    const viz = e.mj === 'vizinha';
+    palco = `${viz ? `<div class="viz-linha"><div class="vizinha" id="mj-vizinha"><div class="janela"><img class="viz-dorme" src="img/vizinha-dorme.webp" alt="A vizinha a dormir"><img class="viz-acordou" src="img/vizinha-acordou.webp" alt="A vizinha acordada"></div>
+      <span class="dorme">A vizinha dorme<span class="zz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span></span><span class="acordou">ACORDOU!</span></div>` : ''}
       <div class="pistas">${jogadores.map((j) => { const v = vivo[j.id] || {}; const n = Number(v.valor) || 0; const g = v.dados?.guardou;
-        return `<div class="pista"><span class="nome">${esc(j.nome)}</span><div class="trilho-mj"><div class="quem" data-jid="s-${j.id}" style="left:calc((100% - 50px) * ${Math.min(1, n / max).toFixed(3)})">${figura(j.cor, 70)}</div></div><span class="num">${n}${g ? ' ✓' : ''}</span></div>`; }).join('')}</div>`;
+        return `<div class="pista"><span class="nome">${esc(j.nome)}</span><div class="trilho-mj"><div class="quem" data-jid="s-${j.id}" style="left:calc((100% - 50px) * ${Math.min(1, n / max).toFixed(3)})">${figura(j.cor, 70)}</div></div><span class="num">${viz ? '<img class="manj" src="img/manjerico.webp" alt="">' : ''}${n}${g ? ' ✓' : ''}</span></div>`; }).join('')}</div>${viz ? '</div>' : ''}`;
   } else if (e.mj === 'tiro') {
     palco = `<div class="mj-cena tiro"><div class="mira"></div><div class="pato" id="mj-pato">${PATO}</div></div><p class="suave">${e.respondidos || 0} já dispararam</p>`;
   } else if (e.mj === 'sardinhas') {
@@ -1105,7 +1110,7 @@ function telMinijogo(me) {
   }
   if (e.mj === 'vizinha') {
     if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Guardaste ${local.mjCont} manjericos</h2><p>Agora é esperar que os outros sejam apanhados.</p></div>`;
-    return `<div class="palco">${botaoGrande('ROUBA!', 'um manjerico por toque', me.cor)}<div class="grande" id="mj-cont">${local.mjCont}</div></div>
+    return `<div class="palco">${botaoGrande('ROUBA!', 'um manjerico por toque', me.cor)}<div class="conta-manj"><img class="manj" src="img/manjerico.webp" alt="Manjericos"><div class="grande" id="mj-cont">${local.mjCont}</div></div></div>
       <button class="botao" data-acao="mj-guardar" style="width:100%">GUARDAR</button>`;
   }
   if (e.mj === 'sardinhas') {
@@ -1191,7 +1196,7 @@ function renderTel() {
   } else if (sala.fase === 'fim') {
     const ord = ordenar(jogadores);
     const pos = ord.findIndex((j) => j.id === eu) + 1;
-    corpo = `<div class="palco"><div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
+    corpo = `<div class="palco">${figura(me.cor, 200)}<div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
       <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIOS[pos - 1]}` : ''}</p></div>`;
   } else if (e.tipo === 'minijogo') {
     corpo = telMinijogo(me);

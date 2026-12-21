@@ -356,3 +356,33 @@ input { font: inherit; }
   .entra .podio .lugar > .cab-corpo { animation: cai-podio .6s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(var(--d) + .5s); }
   [data-fase="pergunta"] .mastro .quem .cab-corpo { animation: respira 1.8s ease-in-out infinite; }
 }
+
+/* ---------- Vizinha, manjerico e pódio ilustrados ---------- */
+.viz-linha { display: flex; align-items: center; gap: 3vw; }
+.vizinha { display: flex; flex-direction: column; align-items: center; gap: .6vw; background: none; border: 0; padding: 0; font-size: 1.8vw; }
+.vizinha .janela { position: relative; height: 32vh; aspect-ratio: 424 / 480; }
+.vizinha .janela img { position: absolute; inset: 0; height: 100%; width: auto; margin: auto; }
+.vizinha .viz-acordou { display: none; }
+.vizinha.acordada .viz-dorme { display: none; }
+.vizinha.acordada .viz-acordou { display: block; }
+.viz-linha .pistas { width: min(52vw, 700px); }
+.manj { height: 1.3em; width: auto; vertical-align: -.25em; margin-right: .2em; }
+.conta-manj { display: flex; align-items: center; gap: 10px; }
+.conta-manj .manj { height: 64px; }
+.podio2 { display: flex; flex-direction: column; align-items: center; gap: .8vw; margin-top: 7vw; }
+.palco-podio { position: relative; width: 34vw; aspect-ratio: 800 / 480; }
+.podio-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.no-podio { position: absolute; transform: translateX(-50%); line-height: 0; }
+.no-podio.p0 { left: 50%; bottom: 92%; } .no-podio.p1 { left: 18%; bottom: 67%; } .no-podio.p2 { left: 82%; bottom: 56%; }
+.no-podio .cab-corpo { height: 9vw !important; }
+.no-podio.p1 .cab-corpo { height: 7.6vw !important; } .no-podio.p2 .cab-corpo { height: 7vw !important; }
+.podio-legendas { display: grid; grid-template-columns: repeat(3, 1fr); width: 40vw; text-align: center; gap: 1vw; }
+.podio-legendas .leg { display: flex; flex-direction: column; gap: .2vw; }
+.podio-legendas b { font-family: var(--titulo); font-size: 1.5vw; }
+.podio-legendas .premio { font-size: 1vw; color: var(--amarelo); }
+@media (prefers-reduced-motion: no-preference) {
+  .entra .podio-img { transform-origin: 50% 100%; animation: ergue .7s cubic-bezier(.2,1.3,.4,1) .2s both; }
+  .entra .no-podio .cab-corpo { animation: cai-podio .6s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(var(--d) + .4s); }
+  .entra .podio-legendas .leg { animation: sobe .45s ease-out both; animation-delay: calc(var(--d) + .6s); }
+  .vizinha.acordada .janela { animation: abanao .6s ease-out; }
+}
