@@ -341,3 +341,18 @@ input { font: inherit; }
   .entra .galo .galo-img { animation: galo-salta .7s cubic-bezier(.3,1.8,.5,1), respira 2.6s ease-in-out .7s infinite; }
   .galo-inicio .galo-img { transform-origin: 50% 100%; }
 }
+
+/* ---------- Cabeçudos ilustrados ---------- */
+.av.av-img { align-items: flex-end; box-shadow: inset 0 0 0 2px rgba(22, 19, 58, .35); }
+.av.av-img img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
+.cab-corpo { width: auto; display: block; -webkit-user-drag: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
+.trilho-mj .quem { top: -24px; }
+.trilho-mj { overflow: visible; }
+.cores .cor { overflow: hidden; padding: 0; display: flex; align-items: flex-end; justify-content: center; }
+.cores .cor img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.podio .lugar .cab-corpo { margin: 0 auto -4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .cab-corpo { transform-origin: 50% 100%; }
+  .entra .podio .lugar > .cab-corpo { animation: cai-podio .6s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(var(--d) + .5s); }
+  [data-fase="pergunta"] .mastro .quem .cab-corpo { animation: respira 1.8s ease-in-out infinite; }
+}
