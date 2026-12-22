@@ -1,7 +1,12 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 20;
+const VERSAO = 21;
+// Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
+// (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
+const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
+medirEcra();
+addEventListener('resize', medirEcra);
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -581,13 +586,15 @@ function lerRespostas() {
 function renderInicio() {
   app.innerHTML = `<div class="inicio">${bandeiras()}
     <div class="logo"><img src="img/logotipo.webp" alt="" draggable="false"><h1 class="logo-titulo">Carrega!</h1></div>
-    <p class="suave">O concurso do arraial: a TV mostra as perguntas e cada telemóvel é uma campainha.</p>
+    <div class="inicio-txt"><p class="suave">O concurso do arraial: a TV mostra as perguntas e cada telemóvel é uma campainha.</p>
     <div class="botoes">
       <button class="botao" data-acao="criar">Criar sala neste ecrã</button>
       <input class="campo" id="codigo" maxlength="4" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
       <button class="botao secundario" data-acao="ir">Entrar com o telemóvel</button>
       <p class="erro">${esc(local.erro)}</p>
-    </div></div>`;
+    </div></div></div>`;
+  // Com o comando da TV basta carregar em OK
+  if (innerWidth > innerHeight && document.activeElement === document.body) app.querySelector('[data-acao="criar"]')?.focus({ preventScroll: true });
 }
 
 // ---------- TV ----------
@@ -854,7 +861,7 @@ function tvJogo() {
     app.innerHTML = `<div class="tv">${topo}
       <div class="ecra-centro"><div class="rotulo">Tema da rifa</div><h2>${esc(p.tema)}</h2>
         <div class="galo">${galo()}<div class="balao">${esc(fraseGalo())}</div></div>
-        <div class="jogadores ${jogadores.length > 5 ? 'muitos' : ''}" style="width:92vw">${ordenar(jogadores).map((j) => `<div class="jog">${avatar(j.cor, 'var(--av)')}<div class="info"><span class="nome">${esc(j.nome)}</span><span class="pts">${ap[j.id] != null ? ap[j.id] + ' em rifas' : '…'}</span></div></div>`).join('')}</div>
+        <div class="jogadores ${jogadores.length > 5 ? 'muitos' : ''}" style="width:calc(92 * var(--u))">${ordenar(jogadores).map((j) => `<div class="jog">${avatar(j.cor, 'var(--av)')}<div class="info"><span class="nome">${esc(j.nome)}</span><span class="pts">${ap[j.id] != null ? ap[j.id] + ' em rifas' : '…'}</span></div></div>`).join('')}</div>
         <div class="grande" id="contagem-rifa"></div></div></div>`;
     return;
   }
@@ -862,7 +869,7 @@ function tvJogo() {
     const extra = resultado ? `<div class="grande" style="color:var(--verde)">${fmtNum(e.valor_certo)}${p.unidade ? ' <span style="font-size:.5em">' + esc(p.unidade) + '</span>' : ''}</div>` : `<p class="suave" style="font-size:1.3em;margin:0">Escrevam o palpite no telemóvel${p.unidade ? ' (em ' + esc(p.unidade) + ')' : ''}.</p>`;
     app.innerHTML = `<div class="tv">${topo}<div class="meio"><div class="esq"><span class="tema">${esc(p.tema)}</span>${pergunta(p.texto)}
       ${resultado ? '' : `<div class="tempo"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>`}${extra}
-      ${resultado ? `<div class="cartao palpites"><span class="rotulo">Palpites</span>${(e.palpites || []).slice(0, 5).map((x) => `<div class="linha-ordem">${avatar(jogadores.find((j) => j.id === x.id)?.cor || CORES[0], '3vw')}<span class="nome">${esc(nomeDe(x.id))}</span><span>${fmtNum(x.valor)}</span><span style="width:4em;text-align:right;color:var(--verde);font-weight:700">${x.pts ? '+' + x.pts : ''}</span></div>`).join('') || '<span class="suave">Ninguém respondeu.</span>'}</div>` : ''}
+      ${resultado ? `<div class="cartao palpites"><span class="rotulo">Palpites</span>${(e.palpites || []).slice(0, 5).map((x) => `<div class="linha-ordem">${avatar(jogadores.find((j) => j.id === x.id)?.cor || CORES[0], 'calc(3 * var(--u))')}<span class="nome">${esc(nomeDe(x.id))}</span><span>${fmtNum(x.valor)}</span><span style="width:4em;text-align:right;color:var(--verde);font-weight:700">${x.pts ? '+' + x.pts : ''}</span></div>`).join('') || '<span class="suave">Ninguém respondeu.</span>'}</div>` : ''}
       </div><div class="dir">${resultado ? '' : lado}${palcoGalo()}</div></div>${rodape}${pausaTV()}</div>`;
     atualizarTempos();
     return;
@@ -882,7 +889,7 @@ function tvJogo() {
   if (e.tipo === 'sardinha') {
     const dono = e.queimou || e.passado_a || e.portador;
     const jd = jogadores.find((j) => j.id === dono);
-    lado = `<div class="cartao" style="align-items:center;text-align:center"><span class="rotulo">${e.queimou ? 'Queimou-se' : 'A sardinha está com'}</span><div class="dono-sardinha">${jd ? avatar(jd.cor, '5.4vw') : ''}${SARDINHA}</div><strong style="font-size:1.5em">${esc(nomeDe(dono))}</strong></div>`;
+    lado = `<div class="cartao" style="align-items:center;text-align:center"><span class="rotulo">${e.queimou ? 'Queimou-se' : 'A sardinha está com'}</span><div class="dono-sardinha">${jd ? avatar(jd.cor, 'calc(5.4 * var(--u))') : ''}${SARDINHA}</div><strong style="font-size:1.5em">${esc(nomeDe(dono))}</strong></div>`;
   }
   if (e.partida && !resultado) {
     lado += `<div class="cartao"><span class="rotulo">Partida em curso</span><span>${esc(nomeDe(e.partida.vitima))} tem ${e.partida.modo === 'trocar' ? 'os botões trocados' : 'uma opção tapada'}.</span></div>`;
@@ -940,7 +947,7 @@ function tvFim() {
       <h2 class="vencedor" id="fim-titulo">${esc(c.titulo)}</h2>
       <div class="fim-galo"><div class="balao" id="galo-frase">${esc(c.frase)}</div>${galo(c.pose)}</div>
       <div class="palco-podio"><img class="podio-img" src="img/podio.webp" alt="" draggable="false">${[1, 2, 0].map(lugar).join('')}</div>
-      <div class="fim-dir">${ord.length > 3 ? `<div class="cartao resto"><span class="rotulo">Também deram luta</span>${ord.slice(3).map((j, i) => `<div class="linha-ordem">${avatar(j.cor, '2.6vw')}<span class="nome">${i + 4}.º ${esc(j.nome)}</span></div>`).join('')}</div>` : ''}
+      <div class="fim-dir">${ord.length > 3 ? `<div class="cartao resto"><span class="rotulo">Também deram luta</span>${ord.slice(3).map((j, i) => `<div class="linha-ordem">${avatar(j.cor, 'calc(2.6 * var(--u))')}<span class="nome">${i + 4}.º ${esc(j.nome)}</span></div>`).join('')}</div>` : ''}
         <button class="botao-tv outra ${etapa === 'l0' ? '' : 'escondido'}" data-acao="outra">Jogar outra vez</button></div>
     </div></div>`;
 }
