@@ -699,3 +699,9 @@ img.sard { width: 120px; }
 .palco-podio { height: calc(30 * var(--u)); }
 .vizinha .janela { width: calc(20.3 * var(--u)); }
 .tv .instr { aspect-ratio: auto; height: calc(18.6 * var(--u)); }
+
+.auto { margin: 0; color: var(--amarelo) !important; font-weight: 600; min-height: 1.35em; }
+.auto:empty { display: none; }
+@media (min-aspect-ratio: 1/1) { .inicio .auto { grid-column: 1 / -1; text-align: center; display: block; } }
+.aviso-som { position: absolute; top: calc(1.5 * var(--u)); right: calc(2.6 * var(--u)); color: var(--amarelo); z-index: 3; }
+.aviso-som[hidden] { display: none; }

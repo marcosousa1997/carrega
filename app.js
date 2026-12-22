@@ -1,17 +1,29 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 22;
+const VERSAO = 23;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
 medirEcra();
 addEventListener('resize', medirEcra);
+// TV ou computador? (na TV nem sempre dá para carregar em botões, por isso a sala abre sozinha)
+const UA_TV = /\bTV\b|SmartTV|SMART-TV|GoogleTV|Android TV|AppleTV|Tizen|Web0S|webOS|NetCast|BRAVIA|\bAFT[A-Z0-9]|CrKey|VIDAA|Hisense|Viera|HbbTV/i.test(navigator.userAgent);
+function pareceTV() {
+  const w = innerWidth; const h = innerHeight;
+  if (w <= h) return false;
+  if (UA_TV || !(navigator.maxTouchPoints > 0)) return true;
+  return w >= 900 && Math.abs(w / h - 16 / 9) < 0.03; // navegadores de TV que se fazem passar por tablets
+}
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { storageKey: 'carrega.auth', persistSession: true, autoRefreshToken: true },
+  auth: {
+    storageKey: 'carrega.auth', persistSession: true, autoRefreshToken: true,
+    // Em alguns navegadores de TV o trinco entre separadores nunca abre e tudo fica à espera
+    ...(pareceTV() ? { lock: (_nome, _limite, fn) => fn() } : {}),
+  },
 });
 
 const app = document.getElementById('app');
@@ -325,7 +337,12 @@ function musicaTick() {
     MUSICA.passo += 1; MUSICA.proxima += passo;
   }
 }
-document.addEventListener('pointerdown', () => { try { ctx(); } catch {} }, { capture: true });
+// Qualquer toque ou tecla liga o som (os navegadores só o deixam tocar depois disso)
+for (const ev of ['pointerdown', 'keydown', 'click', 'touchend']) document.addEventListener(ev, () => { try { ctx(); } catch {} }, { capture: true });
+document.addEventListener('keydown', (ev) => {
+  const ok = ['Enter', 'Select', 'Accept', ' '].includes(ev.key) || [13, 23, 32].includes(ev.keyCode);
+  if (ok && modo === 'inicio' && pareceTV() && (document.activeElement === document.body || !document.activeElement)) abrirSala(false);
+});
 
 // ---------- Animações: entrada de cada ecrã, pontos a contar, trocas de lugar e festa ----------
 const calmo = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -589,12 +606,60 @@ function renderInicio() {
     <div class="inicio-txt"><p class="suave">O concurso do arraial: a TV mostra as perguntas e cada telemóvel é uma campainha.</p>
     <div class="botoes">
       <button class="botao" data-acao="criar">Criar sala neste ecrã</button>
+      <p class="auto" id="auto"></p>
       <input class="campo" id="codigo" maxlength="4" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters">
       <button class="botao secundario" data-acao="ir">Entrar com o telemóvel</button>
       <p class="erro">${esc(local.erro)}</p>
     </div></div></div>`;
   // Com o comando da TV basta carregar em OK
   if (innerWidth > innerHeight && document.activeElement === document.body) app.querySelector('[data-acao="criar"]')?.focus({ preventScroll: true });
+}
+
+// Abre a sala neste ecrã, sem mudar de página (assim a sessão nunca se perde)
+const comLimite = (promessa, ms = 12000) => Promise.race([promessa, new Promise((_, r) => { setTimeout(() => r(new Error('o servidor não respondeu a tempo')), ms); })]);
+async function abrirSala(retomar) {
+  if (local.aAbrir || modo !== 'inicio') return;
+  local.aAbrir = true;
+  clearInterval(local.contaAuto);
+  const diz = (t) => { const p = document.getElementById('auto'); if (p) p.textContent = t; };
+  try {
+    diz('A abrir a sala…');
+    await comLimite(sessao());
+    let c = null;
+    const ultima = retomar && ler('carrega.tv');
+    if (ultima) { // a página recarregou a meio: volta à mesma sala
+      const { data } = await comLimite(sb.from('cr_salas').select('code,host,fase,updated_at').eq('code', ultima).maybeSingle());
+      if (data && data.host === eu && data.fase !== 'fim' && Date.now() - Date.parse(data.updated_at) < 45 * 60000) c = data.code;
+    }
+    if (!c) {
+      const { data, error } = await comLimite(sb.rpc('cr_criar_sala', { p_duracao: 'normal' }));
+      if (error) throw error;
+      c = data;
+    }
+    guardar('carrega.tv', c);
+    modo = 'tv'; code = c;
+    try { history.replaceState(null, '', `?tv=${c}`); } catch {}
+    await arrancar();
+  } catch (e) {
+    local.erro = traduzirErro(e);
+    local.tentativas = (local.tentativas || 0) + 1;
+    render(true);
+    if (retomar && local.tentativas < 6) { diz('Vou tentar outra vez…'); setTimeout(() => abrirSala(true), 6000); }
+    else diz(`Versão ${VERSAO} · ${innerWidth}×${innerHeight}`);
+  } finally { local.aAbrir = false; }
+}
+// Contagem no ecrã inicial; escrever um código ou tocar noutro sítio cancela
+function contarAuto() {
+  if (!pareceTV()) return;
+  let n = 5;
+  const passo = () => {
+    if (modo !== 'inicio' || document.activeElement?.id === 'codigo' || local.semAuto) { clearInterval(local.contaAuto); const p = document.getElementById('auto'); if (p) p.textContent = ''; return; }
+    const p = document.getElementById('auto');
+    if (p) p.textContent = n > 0 ? `A sala abre sozinha em ${n} s` : '';
+    if (n-- <= 0) abrirSala(true);
+  };
+  passo();
+  local.contaAuto = setInterval(passo, 1000);
 }
 
 // ---------- TV ----------
@@ -628,7 +693,8 @@ function pausaTV() {
 
 function renderTV() {
   if (!sala) {
-    app.innerHTML = `<div class="tv"><div class="ecra-centro"><h2>Sala ${esc(code)}</h2><p class="suave">A ligar…</p></div></div>`;
+    app.innerHTML = `<div class="tv"><div class="ecra-centro"><h2>Sala ${esc(code)}</h2><p class="suave">${local.carregado ? 'Esta sala já acabou. Vou abrir outra…' : 'A ligar…'}</p></div></div>`;
+    if (local.carregado && !local.aSair) { local.aSair = true; guardar('carrega.tv', ''); setTimeout(() => { location.href = location.pathname; }, 2500); }
     return;
   }
   if (sala.fase === 'espera') return tvLobby();
@@ -646,6 +712,7 @@ function tvLobby() {
   const frase = !n ? 'Bem-vindos ao arraial! Entrem com o telemóvel.' : n === 1 ? `${jogadores[0].nome} já cá está. Quem vem a seguir?`
     : n >= 8 ? 'Casa cheia! Bora começar.' : boca([`Já cá estão ${n}. Quem falta chegar?`, `${n} no arraial! Ainda cabem mais ${8 - n}.`, `Somos ${n}. Chamem a vizinha!`], n);
   app.innerHTML = `<div class="tv">
+    <span class="pilula aviso-som" id="aviso-som" hidden>Sem som: carrega em OK no comando da TV</span>
     <div class="lobby">
       <div class="lobby-qr">
         <div class="qr">${qrSvg(link) || '<div class="qr-falha">QR indisponível</div>'}</div>
@@ -716,16 +783,21 @@ let falouSeq = -1;
 function falar(texto) {
   try {
     const s = window.speechSynthesis;
-    if (!s) return;
+    if (!s) { semVozNaTV(); return; }
     s.cancel();
     const u = new SpeechSynthesisUtterance(texto);
     const vozes = s.getVoices();
     u.voice = vozes.find((v) => v.lang === 'pt-PT') || vozes.find((v) => v.lang?.startsWith('pt')) || null;
     u.lang = 'pt-PT';
     u.rate = 0.95;
+    u.onstart = () => { local.vozOk = true; local.semVoz = false; };
     s.speak(u);
-  } catch {}
+    clearTimeout(local.testeVoz);
+    local.testeVoz = setTimeout(() => { if (!local.vozOk && !s.speaking) semVozNaTV(); }, 2500);
+  } catch { semVozNaTV(); }
 }
+// Há TVs que não falam: na Falta de Luz mostra-se então a pergunta à luz da vela
+function semVozNaTV() { if (local.semVoz) return; local.semVoz = true; if (modo === 'tv' && sala?.estado?.tipo === 'falta_de_luz') setTimeout(() => render(true), 0); }
 function textoFalado(p) {
   return `${p.texto} ${p.opcoes.map((o, i) => `${LETRAS[i]}: ${o}.`).join(' ')}`;
 }
@@ -837,7 +909,7 @@ function tvJogo() {
   const opcoes = p.opcoes.map((o, i) => {
     let cls = resultado ? (i === certa ? 'certa' : 'apagada') : '';
     if (!resultado && removidas.includes(i)) cls = 'caiu';
-    const txt = escuro ? '?' : removidas.includes(i) && !resultado ? 'caiu' : esc(o);
+    const txt = escuro && !local.semVoz ? '?' : removidas.includes(i) && !resultado ? 'caiu' : esc(o);
     return `<div class="opcao ${cls}" style="--i:${i}"><span class="letra" style="background:${OPCORES[i]}">${LETRAS[i]}</span><span>${txt}</span></div>`;
   }).join('');
 
@@ -894,7 +966,7 @@ function tvJogo() {
   if (e.partida && !resultado) {
     lado += `<div class="cartao"><span class="rotulo">Partida em curso</span><span>${esc(nomeDe(e.partida.vitima))} tem ${e.partida.modo === 'trocar' ? 'os botões trocados' : 'uma opção tapada'}.</span></div>`;
   }
-  if (escuro) enunciado = `<h2 class="pergunta">Faltou a luz!</h2><div><button class="botao secundario" data-acao="repetir">Repetir a pergunta</button></div>`;
+  if (escuro && !local.semVoz) enunciado = `<h2 class="pergunta">Faltou a luz!</h2><div><button class="botao secundario" data-acao="repetir">Repetir a pergunta</button></div>`;
   else if (e.formato === 'musica') enunciado = `<div class="baile"><div class="disco ${resultado ? '' : 'a-tocar'}"></div><h2 class="pergunta">${resultado ? 'Era esta!' : 'Que música é esta?'}</h2></div>`;
   else if (e.formato === 'desenho') enunciado = `<div class="folha">${desenhoSvg(resultado)}</div>`;
   else if (e.tipo === 'diz_que_diz' && !resultado) enunciado = pergunta(palavrasDQD(p.texto, t).mostrado, 'dqd');
@@ -1029,6 +1101,8 @@ function atualizarTempos() {
   });
   if (sala.fase === 'minijogo') atualizarMinijogo(t);
   if (modo === 'tv' && sala.fase === 'fim') atualizarFim();
+  const avisoSom = document.getElementById('aviso-som');
+  if (avisoSom) avisoSom.hidden = visto() < 1500 || audio?.state === 'running';
   const svgD = document.getElementById('desenho');
   if (svgD && sala.fase === 'pergunta') {
     const ps = svgD.querySelectorAll('path');
@@ -1716,11 +1790,7 @@ app.addEventListener('click', async (ev) => {
   try {
     if (acao === 'criar') {
       b.disabled = true;
-      await sessao();
-      const { data, error } = await sb.rpc('cr_criar_sala', { p_duracao: 'normal' });
-      if (error) throw error;
-      guardar('carrega.tv', data);
-      location.search = '?tv=' + data;
+      await abrirSala(false);
     } else if (acao === 'ir') {
       const c = document.getElementById('codigo').value.toUpperCase().replace(/[^A-Z]/g, '');
       if (c.length !== 4) { local.erro = 'O código tem 4 letras.'; return render(true); }
@@ -1849,7 +1919,8 @@ async function arrancar() {
   if (modo === 'inicio') {
     const ultima = ler('carrega.tv');
     render();
-    if (ultima) {
+    contarAuto();
+    if (ultima && !pareceTV()) {
       // Retomar a sala do ecrã principal depois de um recarregamento
       try {
         await sessao();
@@ -1873,7 +1944,7 @@ async function arrancar() {
   await sincronizar();
   subscrever();
   await recarregar();
-  if (modo === 'tv') manterAceso();
+  if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
   setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); telMjEnviar(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
   setInterval(() => { if (document.visibilityState === 'visible') recarregar(); }, 4000);
   setInterval(sincronizar, 60000);
