@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 18;
+const VERSAO = 19;
 const SUPABASE_URL = 'https://vafkqanziaqbytapmzni.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VMVdWNbA3A7_9QAr91B-gA_KS9cRsbk';
 // Chave própria: o mesmo endereço do GitHub Pages serve as outras apps, e não queremos pisar a sessão delas.
@@ -81,6 +81,13 @@ function figura(cor, alt = 64) {
 const EMBLEMAS = new Set(Object.keys(TIPOS));
 const PREMIO_IMG = ['faqueiro', 'galo', 'porco'];
 const emblema = (tipo, cls = '') => EMBLEMAS.has(tipo) ? `<img class="emblema ${cls}" src="img/ronda-${tipo.replace(/_/g, '-')}.webp" alt="" draggable="false">` : '';
+// Campainha de concurso: cúpula na cor do jogador, aro escuro e base amarela
+function campainha(txt, sub, cor, { tag = 'button', attrs = '', estado = '' } = {}) {
+  return `<${tag} class="campainha ${estado}" style="--cor:${esc(cor)}" ${attrs}>
+    <span class="cp-base" aria-hidden="true"></span><span class="cp-aro" aria-hidden="true"></span>
+    <span class="cp-cupula"><span class="cp-txt">${txt}</span></span>
+    ${sub ? `<small class="cp-sub">${sub}</small>` : ''}</${tag}>`;
+}
 function avatar(cor, tam = 48) {
   const n = cabDe(cor);
   if (n) return `<span class="av av-img" style="width:${tam}px;height:${tam}px;background:${esc(cor)}"><img src="img/cab-${n}-cara.webp" alt="" draggable="false"></span>`;
@@ -1103,7 +1110,7 @@ function telMinijogo(me) {
     agendar(sala.abre_em - t);
     return `<div class="palco"><p>Barraca da feira</p><h2>${esc(m.nome)}</h2><p>${esc(m.regra)}</p></div>`;
   }
-  const botaoGrande = (txt, sub, cor) => `<button class="campainha" data-toque="mj" style="background:${cor}">${txt}<small>${sub}</small></button>`;
+  const botaoGrande = (txt, sub, cor) => campainha(txt, sub, cor, { attrs: 'data-toque="mj"' });
   if (e.mj === 'foguete' || e.mj === 'tiro') {
     if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Já está!</h2><p>Olha para a TV.</p></div>`;
     return `<div class="palco">${botaoGrande(e.mj === 'foguete' ? 'PUM!' : 'DISPARA!', e.mj === 'foguete' ? 'só quando rebentar' : 'quando estiver na mira', me.cor)}</div>`;
@@ -1254,16 +1261,16 @@ function renderTel() {
     if (bloqueado) {
       corpo = `<div class="palco"><h2>Erraste!</h2><p>Ficas de fora desta pergunta.</p></div>`;
     } else if (e.respondente === eu) {
-      corpo = `<div class="palco"><div class="campainha" style="background:var(--amarelo)">1.º!<small>responde já</small></div>
+      corpo = `<div class="palco">${campainha('1.º!', 'responde já', '#FFD45A', { tag: 'div', estado: 'premido vencedor' })}
         <p>Tens <strong id="conta-resposta"></strong></p></div>${botoesResp(p, e)}`;
     } else if (e.respondente) {
       corpo = `<div class="palco"><h2>${esc(nomeDe(e.respondente))} está a responder…</h2><p>Se errar, a campainha volta a abrir para quem carregou a seguir.</p></div>`;
     } else if (local.toquei) {
-      corpo = `<div class="palco"><div class="campainha" style="background:${esc(me.cor)};opacity:.7">Já está!<small>a ver quem foi primeiro…</small></div></div>`;
+      corpo = `<div class="palco">${campainha('Já está!', 'a ver quem foi primeiro…', me.cor, { tag: 'div', estado: 'premido' })}</div>`;
     } else if (t > sala.fecha_em) {
       corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
     } else {
-      corpo = `<div class="palco"><button class="campainha" data-toque="campainha" style="background:${esc(me.cor)}" aria-label="Carregar na campainha">CARREGA!<small>quem souber, carrega</small></button>
+      corpo = `<div class="palco">${campainha('CARREGA!', 'quem souber, carrega', me.cor, { attrs: 'data-toque="campainha" aria-label="Carregar na campainha"' })}
         <p>${e.tipo === 'baile' ? 'Ouve a música na TV' : e.tipo === 'risca' ? 'Olha para o desenho na TV' : sala.distancia ? '' : 'Olha para a pergunta na TV'}</p>
         ${sala.distancia && e.tipo === 'campainha' && p?.texto ? `<div class="pergunta-tel">${esc(p.texto)}</div><ol class="opcoes-tel">${(p.opcoes || []).map((o, i) => `<li style="--cor:${OPCORES[i]}"><b>${LETRAS[i]}</b> ${esc(o)}</li>`).join('')}</ol>` : ''}</div>`;
     }
