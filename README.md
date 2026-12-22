@@ -6,7 +6,7 @@ Concurso de festa para jogar em casa: a TV mostra as perguntas e cada telemóvel
 
 1. Abre o jogo no ecrã grande e carrega em **Criar sala neste ecrã**.
 2. Cada jogador lê o QR (ou escreve o código) no telemóvel, põe o nome, escolhe a cor e o som da campainha.
-3. O anfitrião escolhe a duração, se quer minijogos, e carrega em **Começar**.
+3. Quem entra primeiro fica com o **comando do jogo** no telemóvel: escolhe a duração, se quer minijogos, começa, avança e faz pausa. Pode passar o comando a outra pessoa. A TV tem os mesmos botões, para quem tiver rato.
 
 ## Rondas
 
