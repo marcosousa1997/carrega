@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
+import { desenhaPetisco, desenhaFaca, faca } from './mj/petiscos.js?v=25';
 
-const VERSAO = 24;
+const VERSAO = 25;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -58,7 +59,7 @@ let sala = null;
 let jogadores = [];
 let offset = 0;
 let canal = null;
-const local = { mjCont: 0, mjEnviado: 0, mjSeq: [], mjEscolha: null, mjFeito: -1, mjVivo: [], seq: -1, escolha: null, toquei: false, ordem: [], modoPartida: null, resultadoSeq: -1, resultadoDesde: 0, ocupado: false, erro: '', corEscolhida: null, timer: null };
+const local = { seq: -1, escolha: null, toquei: false, ordem: [], modoPartida: null, resultadoSeq: -1, resultadoDesde: 0, ocupado: false, erro: '', corEscolhida: null, timer: null };
 
 const agora = () => Date.now() + offset;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -296,7 +297,7 @@ function galoFala() {
   if (sala.fase === 'pergunta' && t < sala.abre_em && e.intro && e.tipo !== 'falta_de_luz') {
     chave = `intro:${sala.seq}`; frase = `${TIPOS[e.tipo]?.nome || ''}! ${TIPOS[e.tipo]?.regra || ''}`;
   } else if (sala.fase === 'minijogo' && t < sala.abre_em) {
-    chave = `mj:${sala.seq}`; frase = `Barraca da feira: ${MJ[e.mj]?.nome || ''}! ${MJ[e.mj]?.regra || ''}`;
+    chave = `mj:${sala.seq}`; frase = `${MJ[e.mj]?.nome || ''}! ${MJ[e.mj]?.regra || ''}`;
   } else if (sala.fase === 'pergunta' && e.respondente && e.tipo !== 'baile') {
     chave = `resp:${sala.seq}:${e.respondente}`; frase = `${nomeDe(e.respondente)}, desembucha!`;
   }
@@ -326,7 +327,7 @@ function musicaQuer() {
   if (modo !== 'tv' || !sala || !opcaoTV('carrega.musica', true)) return false;
   if (sala.fase === 'fim') return visto() > temposFim()[0] + 2500;
   if (sala.fase === 'espera' || sala.fase === 'resultado') return true;
-  if (sala.fase === 'minijogo') return agora() < sala.abre_em;
+  if (sala.fase === 'minijogo') return true;
   return sala.fase === 'pergunta' && agora() < sala.abre_em && !['baile', 'falta_de_luz'].includes(sala.estado?.tipo);
 }
 function musicaTick() {
@@ -371,7 +372,7 @@ function depoisDoRender(antes) {
   const raiz = app.firstElementChild;
   if (!raiz) return;
   const e = sala?.estado || {};
-  const chave = `${modo}|${sala?.fase}|${sala?.seq}|${e.respondente || ''}|${(e.bloqueados || []).length}|${e.passado_a || ''}|${e.pregou ? 1 : 0}|${e.roubo ? 1 : 0}|${rodaAGirar() ? 'gira' : ''}|${modo === 'jogador' && sala?.fase === 'fim' ? visto() >= temposFim()[Math.min(2, Math.max(0, posicaoMinha()))] : ''}`;
+  const chave = `${modo}|${sala?.fase}|${sala?.seq}|${e.respondente || ''}|${(e.bloqueados || []).length}|${e.passado_a || ''}|${e.pregou ? 1 : 0}|${e.roubo ? 1 : 0}|${modo === 'jogador' && sala?.fase === 'fim' ? visto() >= temposFim()[Math.min(2, Math.max(0, posicaoMinha()))] : ''}`;
   if (sala) {
     raiz.dataset.fase = sala.fase; raiz.dataset.tipo = e.mj || e.tipo || '';
     if (sala.pausa) raiz.dataset.pausa = '1';
@@ -442,7 +443,7 @@ function efeitosDeEntrada(raiz) {
   if (!sala) return;
   const e = sala.estado || {};
   if (modo === 'tv') {
-    if (sala.fase !== 'resultado' || rodaAGirar()) return;
+    if (sala.fase !== 'resultado') return;
     const ganhos = Object.values(e.ganhos || {}).some((v) => v > 0) || e.vencedor || (e.tipo === 'sardinha' && e.acertou);
     if (e.tipo === 'minijogo') { if (ganhos) setTimeout(() => festa(...centroDe('.linha-mj'), 70), 500); return; }
     if (ganhos) setTimeout(() => festa(...centroDe('.opcao.certa'), 80), 250);
@@ -454,7 +455,7 @@ function efeitosDeEntrada(raiz) {
       if (pos === 0) { festa(innerWidth / 2, innerHeight * 0.45, 120); fogoDeArtificio(5000); } else if (pos < 3) festa(innerWidth / 2, innerHeight * 0.45, 60);
       return;
     }
-    if (sala.fase !== 'resultado' || rodaAGirar()) return;
+    if (sala.fase !== 'resultado') return;
     const g = (e.ganhos || {})[eu] || 0;
     const grande = raiz.querySelector('.grande');
     if (g > 0 || (e.tipo === 'pau_de_sebo' && (e.alturas || {})[eu] > 0)) setTimeout(() => festa(...centroDe(grande), 50), 200);
@@ -532,17 +533,6 @@ function animarFesta() {
   requestAnimationFrame(quadro);
 }
 
-// Sons da tocata no ecrã principal
-function somInstrumento(i) {
-  try {
-    const a = ctx(); const t = a.currentTime + 0.01;
-    if (i === 0) { const o = nota(110, t, 0.35, { vol: 0.5, ataque: 0.003 }); o.frequency.exponentialRampToValueAtTime(45, t + 0.3); }
-    else if (i === 1) [262, 330, 392].forEach((f) => nota(f, t, 0.45, { tipo: 'sawtooth', vol: 0.05, ataque: 0.04 }));
-    else if (i === 2) [587, 740].forEach((f, k) => nota(f, t + k * 0.06, 0.3, { tipo: 'triangle', vol: 0.12, ataque: 0.002 }));
-    else [2637, 3520].forEach((f) => nota(f, t, 0.6, { vol: 0.05, ataque: 0.001 }));
-  } catch {}
-}
-
 // ---------- Render ----------
 function render(forcar = false) {
   const ativo = document.activeElement;
@@ -564,7 +554,6 @@ function render(forcar = false) {
 function marcarVisto() {
   const k = `${sala.fase}:${sala.seq}`;
   if (local.vistoChave !== k) { local.vistoChave = k; local.vistoEm = performance.now(); }
-  if (sala.fase === 'minijogo') local.ptsAntes = Object.fromEntries(jogadores.map((j) => [j.id, j.pontos]));
 }
 const visto = () => performance.now() - (local.vistoEm ?? performance.now());
 
@@ -572,7 +561,6 @@ const visto = () => performance.now() - (local.vistoEm ?? performance.now());
 function agendarTransicoes() {
   if (!sala) return;
   const e = sala.estado || {};
-  if (rodaAGirar()) { agendar(rodaMs() - visto()); return; }
   if (sala.fase === 'fim') { const falta = temposFim()[Math.min(2, Math.max(0, posicaoMinha()))] - visto(); if (modo === 'jogador' && falta > 0) agendar(falta); return; }
   if (sala.fase !== 'pergunta' && sala.fase !== 'minijogo') return;
   const t = agora();
@@ -580,10 +568,7 @@ function agendarTransicoes() {
   if (prox.length) agendar(Math.min(...prox) - t);
 }
 
-// Roda da Sorte: ninguém sabe o resultado (nem vê os pontos) antes de a roda parar
-const rodaMs = () => (calmo() ? 900 : 4300);
-const rodaAGirar = () => sala?.fase === 'resultado' && sala.estado?.tipo === 'minijogo' && sala.estado?.mj === 'roda' && visto() < rodaMs();
-const pontosDe = (j) => (rodaAGirar() ? local.ptsAntes?.[j.id] ?? j.pontos - ((sala.estado.ganhos || {})[j.id] || 0) : j.pontos);
+const pontosDe = (j) => j.pontos;
 
 // Entrega dos prémios: 3.º, 2.º, rufo e só depois o 1.º (tempos em ms desde que o ecrã apareceu)
 function temposFim() {
@@ -604,12 +589,12 @@ const posicaoMinha = () => ordenar(jogadores).findIndex((j) => j.id === eu);
 // As escolhas do telemóvel sobrevivem a um recarregar da página
 function guardarRespostas() {
   if (modo !== 'jogador' || !sala) return;
-  try { sessionStorage.setItem('carrega.resp.' + code, JSON.stringify({ seq: sala.seq, escolha: local.escolha, toquei: local.toquei, ordem: local.ordem, mjFeito: local.mjFeito, mjSeq: local.mjSeq, mjEscolha: local.mjEscolha, mjCont: local.mjCont })); } catch {}
+  try { sessionStorage.setItem('carrega.resp.' + code, JSON.stringify({ seq: sala.seq, escolha: local.escolha, toquei: local.toquei, ordem: local.ordem })); } catch {}
 }
 function lerRespostas() {
   try {
     const r = JSON.parse(sessionStorage.getItem('carrega.resp.' + code) || 'null');
-    if (r && r.seq === sala.seq) Object.assign(local, { escolha: r.escolha, toquei: r.toquei, ordem: r.ordem || [], mjFeito: r.mjFeito, mjSeq: r.mjSeq || [], mjEscolha: r.mjEscolha, mjCont: r.mjCont || 0 });
+    if (r && r.seq === sala.seq) Object.assign(local, { escolha: r.escolha, toquei: r.toquei, ordem: r.ordem || [] });
   } catch {}
 }
 
@@ -699,7 +684,7 @@ function porEscolher(e = sala?.estado || {}) {
     || (e.tipo === 'sardinha' && !e.queimou && e.acertou && !e.passado_a);
 }
 function pausaTV() {
-  if (!sala.pausa || sala.fase !== 'resultado' || porEscolher() || rodaAGirar()) return '';
+  if (!sala.pausa || sala.fase !== 'resultado' || porEscolher()) return '';
   const quem = jogadores.find((j) => j.id === sala.chefe)?.nome;
   if (jogadores.length && !presentes().length) return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Foram todos à bifana!</h2><p>O jogo espera. Voltem a abrir a página no telemóvel.</p></div>`;
   return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Pausa para a bifana</h2>
@@ -744,7 +729,7 @@ function tvLobby() {
           <span class="rotulo">Barracas</span>
           <div class="duracoes"><button data-acao="minijogos" data-v="1" class="${sala.minijogos !== false ? 'ativa' : ''}">Com minijogos</button><button data-acao="minijogos" data-v="0" class="${sala.minijogos === false ? 'ativa' : ''}">Sem minijogos</button></div>
           <span class="rotulo">Ecrã</span>
-          <div class="duracoes"><button data-acao="opcao-tv" data-v="carrega.voz" class="${opcaoTV('carrega.voz', true) ? 'ativa' : ''}">Voz do Galo</button><button data-acao="opcao-tv" data-v="carrega.musica" class="${opcaoTV('carrega.musica', true) ? 'ativa' : ''}">Música do arraial</button></div>
+          <div class="duracoes"><button data-acao="opcao-tv" data-v="carrega.voz" class="${opcaoTV('carrega.voz', true) ? 'ativa' : ''}">Voz do Galo</button><button data-acao="opcao-tv" data-v="carrega.musica" class="${opcaoTV('carrega.musica', true) ? 'ativa' : ''}">Música do arraial</button><button data-acao="opcao-tv" data-v="carrega.3d" class="${quer3D() ? 'ativa' : ''}">Minijogos 3D${palco?.ritmo && palco.modo === '3d' ? ` · ${palco.ritmo}/s` : ''}</button></div>
           <span class="rotulo">Extras</span>
           <div class="duracoes"><button data-acao="casa-abrir">Perguntas da casa${local.casa ? ` (${local.casa.length})` : ''}</button><button data-acao="distancia" class="${sala.distancia ? 'ativa' : ''}">Jogar à distância</button></div>
         </div>
@@ -1116,7 +1101,6 @@ function atualizarTempos() {
     const src = `img/galo-${fala ? 'fala' : im.dataset.pose}.webp`;
     if (!im.src.endsWith(src)) im.src = src;
   });
-  if (sala.fase === 'minijogo') atualizarMinijogo(t);
   if (modo === 'tv' && sala.fase === 'fim') atualizarFim();
   const avisoSom = document.getElementById('aviso-som');
   if (avisoSom) avisoSom.hidden = visto() < 1500 || audio?.state === 'running';
@@ -1163,7 +1147,7 @@ function tvConduzir() {
   if (sala.fase === 'minijogo') { tvMjConduzir(t); return; }
   if (sala.fase === 'resultado' && e.tipo === 'minijogo') {
     if (local.resultadoSeq !== sala.seq) { local.resultadoSeq = sala.seq; local.resultadoDesde = Date.now(); }
-    if (Date.now() - local.resultadoDesde > (e.mj === 'roda' ? rodaMs() + 5500 : 8000)) seguir();
+    if (Date.now() - local.resultadoDesde > 7000) seguir();
     return;
   }
   if (sala.fase === 'pergunta') {
@@ -1209,206 +1193,153 @@ function tvConduzir() {
 }
 
 // ---------- Minijogos das barracas ----------
+// As regras e os desenhos estão em mj/. O ecrã principal corre o jogo; cada telemóvel fala com ele por um canal só seu.
 const MJ = {
-  foguete: { curto: 'Foguete', nome: 'Foguete', regra: 'O rastilho está aceso. Carrega quando o foguete rebentar: antes do tempo ficas de fora. Os três mais rápidos ganham 300, 200 e 100.' },
-  sacos: { curto: 'Sacos', nome: 'Corrida de Sacos', regra: 'Toca o mais depressa que conseguires para o teu cabeçudo saltar até à meta. Os três primeiros ganham 300, 200 e 100.' },
-  vizinha: { curto: 'Vizinha', nome: 'Não Acordes a Vizinha', regra: 'Cada toque rouba um manjerico. Carrega em GUARDAR antes de ela acordar: quem ainda estiver a roubar perde tudo. Cada manjerico guardado vale 10.' },
-  tiro: { curto: 'Tiro ao Alvo', nome: 'Tiro ao Alvo', regra: 'O patinho vai atravessar a barraca. Dispara quando estiver na mira. Os três mais certeiros ganham 300, 200 e 100.' },
-  sardinhas: { curto: 'Sardinhas', nome: 'Conta as Sardinhas', regra: 'Vão passar sardinhas, bifanas e farturas pela grelha. No fim, diz quantas sardinhas passaram. Acertar vale 300.' },
-  tocata: { curto: 'Tocata', nome: 'Tocata', regra: 'A tocata vai tocar 6 instrumentos. Decora a ordem e repete-a no telemóvel. Cada um certo vale 50.' },
-  roda: { curto: 'Roda', nome: 'Roda da Sorte', regra: 'Escolhe uma cor no telemóvel. Se a roda parar na tua cor, ganhas 300.' },
+  carrinhos: { curto: 'Carrinhos', nome: 'Carrinhos de Choque', regra: 'Atirem os outros para fora da pista!', gesto: 'Segura o botão para acelerar. Larga para rodar.', painel: { b: 'segura', t: 'ACELERA!', s: 'Segura para acelerar, larga para rodar.' } },
+  estrado: { curto: 'Estrado', nome: 'Estrado a Cair', regra: 'As tábuas que pisam caem. Ganha o último de pé!', gesto: 'Arrasta o dedo para virar.', painel: { b: 'volante', s: 'Arrasta para onde queres virar.' } },
+  grelha: { curto: 'Grelha', nome: 'Cinco na Grelha', regra: 'Carreguem quando houver exatamente 5 iguais!', gesto: 'O primeiro ganha 1 ponto. Quem se enganar perde 1.', painel: { b: 'toca', t: 'CINCO!', s: 'Carrega quando houver exatamente 5 iguais.' } },
+  corte: { curto: 'Corte', nome: 'Corta ao Meio', regra: 'Cortem cada petisco em duas metades iguais!', gesto: 'Um toque corta. São 3 petiscos.', painel: { b: 'toca', t: 'CORTA!', s: 'Corta quando a faca estiver a meio.' } },
+  foguete: { curto: 'Foguete', nome: 'Foguete na Mão', regra: 'Atirem-no o mais tarde que puderem, antes do PUM!', gesto: 'Um toque atira. No vermelho pode rebentar a qualquer momento.', painel: { b: 'toca', t: 'ATIRA!', s: 'Aguenta… mas não demais.' } },
+  fogueira: { curto: 'Fogueira', nome: 'Salto à Fogueira', regra: 'Saltem as chamas! À segunda queimadela ficam de fora.', gesto: 'Um toque salta. Quem sair pode soprar para tramar os outros.', painel: { b: 'toca', t: 'SALTA!', s: 'Salta quando a chama chegar aos pés.' } },
+  malha: { curto: 'Malha', nome: 'Malha', regra: 'Fiquem mais perto do pino do que os outros!', gesto: 'Puxa para trás e larga. São 3 lançamentos.', painel: { b: 'pista', s: 'Puxa para trás e larga.' } },
 };
-// Desenho que apresenta cada barraca
-const OBJ_MJ = { foguete: 'foguete', sacos: 'saco', vizinha: 'vizinha-dorme', tiro: 'pato', sardinhas: 'sardinha', tocata: 'concertina', roda: 'roda-disco' };
-const INSTR = ['Bombo', 'Concertina', 'Cavaquinho', 'Ferrinhos'];
-const INSTR_IMG = ['bombo', 'concertina', 'cavaquinho', 'ferrinhos'];
-const CORNOMES = ['Azul', 'Laranja', 'Verde', 'Rosa'];
-const BIFANA = '<img class="obj" src="img/bifana.webp" alt="Bifana" draggable="false">';
-const FARTURA = '<img class="obj" src="img/fartura.webp" alt="Fartura" draggable="false">';
-const PATO = '<img class="obj" src="img/pato.webp" alt="Pato" draggable="false">';
 
-function tvMinijogo() {
+let palco = null; let aAbrirPalco = null;
+const mjTV = { seq: -1, inicio: 0, vivos: new Set(), ult: {}, res: null, enviado: 0, poll: 0, bip: 0 };
+const canaisTV = {};
+const quer3D = () => opcaoTV('carrega.3d', true);
+function abrirPalco() {
+  aAbrirPalco ||= import(`./mj/palco.js?v=${VERSAO}`).then((m) => {
+    palco = m.criarPalco({
+      agora, cabDe, modo: quer3D() || params.has('3d') ? '3d' : '2d', fixo: params.has('3d'), forte: !UA_TV && !/Android/i.test(navigator.userAgent),
+      som: (f, d = 0.09, tipo = 'triangle', vol = 0.12, ate) => { try { if (audio?.state !== 'running') return; const o = nota(f, audio.currentTime + 0.005, d, { tipo, vol }); if (ate) o.frequency.exponentialRampToValueAtTime(ate, audio.currentTime + d); } catch {} },
+      diz: (id, p) => canaisTV[id]?.send({ type: 'broadcast', event: 'p', payload: { s: sala.seq, p } }),
+      acabou: (r) => { mjTV.res = r; mjTV.enviado = 0; }, lento: () => guardar('carrega.3d', '0'),
+    });
+    return palco;
+  }).catch((e) => { console.warn(e); aAbrirPalco = null; });
+  return aAbrirPalco;
+}
+const nomeCanal = (id) => `carrega-mj-${code}-${id}`;
+function canaisDaTV() {
+  if (modo !== 'tv' || !souHost()) return;
+  for (const j of jogadores) if (!canaisTV[j.id]) canaisTV[j.id] = sb.channel(nomeCanal(j.id)).on('broadcast', { event: 't' }, ({ payload }) => recebeToques(j.id, payload)).subscribe();
+  for (const id of Object.keys(canaisTV)) if (!jogadores.some((j) => j.id === id)) { sb.removeChannel(canaisTV[id]); delete canaisTV[id]; }
+}
+function recebeToques(id, m) {
+  if (!m || m.s !== sala?.seq || !palco) return;
+  if (m.ola) { mjTV.vivos.add(id); palco.repete(id); }
+  for (const ev of m.e || []) if (ev.n > (mjTV.ult[id] || 0)) { mjTV.ult[id] = ev.n; palco.toque(id, ev); }
+}
+// Ecrã principal: apresentação, jogo e entrega do resultado
+function tvMjConduzir(t) {
   const e = sala.estado || {};
-  const m = MJ[e.mj] || { nome: 'Minijogo', regra: '' };
-  const t = agora();
-  const resultado = sala.fase === 'resultado';
-  const topo = topoTV(`BARRACA · ${esc(m.nome.toUpperCase())}`, 'Voltinha à feira', resultado && !rodaAGirar(), 'var(--vermelho)');
-  if (!resultado && t < sala.abre_em) {
-    app.innerHTML = `<div class="tv">${topo}<div class="ecra-centro intro">${OBJ_MJ[e.mj] ? `<img class="obj-intro" src="img/${OBJ_MJ[e.mj]}.webp" alt="" draggable="false">` : ''}<div class="rotulo">Barraca da feira</div><h2>${esc(m.nome)}</h2>
-      <div class="galo">${galo()}<div class="balao">${esc(m.regra)}</div></div><div class="contagem" id="contagem"></div><div class="raios" aria-hidden="true"></div></div>${jogadoresTV()}</div>`;
-    agendar(sala.abre_em - t);
+  if (!MJ[e.mj]) { if (t > sala.fecha_em) chamar('cr_mj_fechar'); return; }
+  if (!palco) { abrirPalco(); return; }
+  const gente = () => { const p = presentes(); return (p.length ? p : jogadores).map((j) => ({ id: j.id, nome: j.nome, cor: j.cor })); };
+  if (mjTV.seq !== sala.seq) {
+    Object.assign(mjTV, { seq: sala.seq, inicio: t > sala.abre_em + 2500 ? t + 3500 : sala.abre_em, vivos: new Set(), ult: {}, res: null, enviado: 0, bip: 0 });
+    palco.demo(e.mj, gente(), MJ[e.mj]);
+  }
+  if (palco.fase === 'demo') {
+    const n = Math.max(0, Math.ceil((mjTV.inicio - t) / 1000)); palco.conta(n || '');
+    if (n && n <= 3 && n !== mjTV.bip) { mjTV.bip = n; if (audio?.state === 'running') nota(n === 1 ? 880 : 660, audio.currentTime + 0.01, 0.12, { tipo: 'triangle', vol: 0.06 }); }
+    if (t >= mjTV.inicio) palco.jogar(e.mj, gente());
     return;
   }
-  const x = local.extraSeq === sala.seq ? (local.extraObj || {}) : {};
-  let palco = '';
-  if (resultado) {
-    const res = [...(e.mj_res || [])];
-    const det = (r) => {
-      if (e.mj === 'foguete') return r.fora ? 'cedo demais' : `${(r.ms / 1000).toFixed(3).replace('.', ',')} s depois do PUM`;
-      if (e.mj === 'tiro') return r.fora ? 'falhou' : `a ${Math.abs(r.ms)} ms da mira`;
-      if (e.mj === 'sacos') return `${r.valor ?? 0} saltos`;
-      if (e.mj === 'vizinha') return r.fora ? `apanhado com ${r.valor ?? 0}` : `guardou ${r.valor ?? 0}`;
-      if (e.mj === 'sardinhas') return `disse ${r.valor ?? '—'}`;
-      if (e.mj === 'tocata') return `${(r.pts || 0) / 50} de 6 certos`;
-      if (e.mj === 'roda') return CORNOMES[r.valor] || '';
-      return '';
-    };
-    let titulo = 'Resultados';
-    if (e.mj === 'sardinhas') titulo = `Passaram ${fmtNum(e.mj_valor)} sardinhas`;
-    const gira = rodaAGirar();
-    if (e.mj === 'roda') titulo = gira ? 'A roda está a girar…' : `A roda parou no ${CORNOMES[e.mj_valor] || ''}`;
-    if (gira) res.sort((a, b) => nomeDe(a.id).localeCompare(nomeDe(b.id)));
-    if (e.mj === 'tocata') titulo = `A tocata era: ${(e.mj_extra?.seq || []).map((i) => INSTR[i]).join(', ')}`;
-    palco = `<div class="res-mj ${e.mj === 'roda' ? 'com-roda' : ''} ${res.length > 5 ? 'muitos' : ''}">${e.mj === 'roda' ? rodaSvg(e.mj_valor, true) : ''}<div class="cartao"><span class="rotulo">${esc(titulo)}</span>
-      ${res.map((x, k) => { const r = gira ? { ...x, pts: 0 } : x; const j = jogadores.find((y) => y.id === r.id); return `<div class="linha-mj ${r.pts ? 'ganhou' : ''}" style="--i:${k}"><span class="medalha m${r.pts ? k + 1 : 0}">${r.pts ? k + 1 : ''}</span>${j ? avatar(j.cor, 'var(--av)') : ''}<span class="nome">${esc(nomeDe(r.id))}</span><span class="suave det">${esc(det(r))}</span><span class="pts" style="color:${r.pts ? 'var(--verde)' : 'var(--suave)'}">${gira ? '' : r.pts ? '+' + r.pts : '—'}</span></div>`; }).join('') || '<span class="suave">Ninguém jogou.</span>'}</div></div>`;
-  } else if (e.mj === 'foguete') {
-    palco = `<div class="mj-cena" id="mj-foguete"><div class="foguete-svg">${FOGUETE_SVG}</div><div class="pum"><img src="img/foguete-pum.webp" alt="" draggable="false"><span>PUM!</span></div></div><p class="pilula">${e.respondidos || 0} já carregaram</p>`;
-  } else if (e.mj === 'sacos' || e.mj === 'vizinha') {
-    const vivo = Object.fromEntries((local.mjVivo || []).map((v) => [v.id, v]));
-    const max = Math.max(e.mj === 'sacos' ? 60 : 40, ...Object.values(vivo).map((v) => Number(v.valor) || 0));
-    const viz = e.mj === 'vizinha';
-    palco = `${viz ? `<div class="viz-linha"><div class="vizinha" id="mj-vizinha"><div class="janela"><img class="viz-dorme" src="img/vizinha-dorme.webp" alt="A vizinha a dormir"><img class="viz-acordou" src="img/vizinha-acordou.webp" alt="A vizinha acordada"></div>
-      <span class="dorme">A vizinha dorme<span class="zz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span></span><span class="acordou">ACORDOU!</span></div>` : ''}
-      <div class="pistas" style="--n:${Math.max(3, jogadores.length)}">${jogadores.map((j) => { const v = vivo[j.id] || {}; const n = Number(v.valor) || 0; const g = v.dados?.guardou;
-        return `<div class="pista"><span class="nome">${esc(j.nome)}</span><div class="trilho-mj"><div class="quem" data-jid="s-${j.id}" style="left:calc((100% - var(--fig) * .7) * ${Math.min(1, n / max).toFixed(3)})">${viz ? figura(j.cor, 'var(--fig)') : `<span class="no-saco">${figura(j.cor, 'var(--fig)')}<img class="saco" src="img/saco.webp" alt="" draggable="false"></span>`}</div></div><span class="num">${viz ? '<img class="manj" src="img/manjerico.webp" alt="">' : ''}${n}${viz ? `<i class="guardou">${g ? '✓' : ''}</i>` : ''}</span></div>`; }).join('')}</div>${viz ? '</div>' : ''}`;
-  } else if (e.mj === 'tiro') {
-    palco = `<div class="mj-cena tiro"><div class="mira"></div><div class="pato" id="mj-pato">${PATO}</div></div><p class="pilula">${e.respondidos || 0} já dispararam</p>`;
-  } else if (e.mj === 'sardinhas') {
-    palco = t < e.ver_ate ? `<div class="mj-cena grelha" id="mj-grelha"></div>` : `<div class="ecra-centro"><h2>Quantas sardinhas passaram?</h2><p>${e.respondidos || 0} já responderam</p></div>`;
-  } else if (e.mj === 'tocata') {
-    palco = t < e.ver_ate
-      ? `<div class="tocata">${INSTR.map((n, i) => `<div class="instr" id="instr-${i}" style="--cor:${OPCORES[i]}"><img src="img/${INSTR_IMG[i]}.webp" alt="" draggable="false"><span>${n}</span></div>`).join('')}</div>`
-      : `<div class="ecra-centro"><h2>Agora repitam no telemóvel!</h2><p>${e.respondidos || 0} já tocaram</p></div>`;
-  } else if (e.mj === 'roda') {
-    palco = `${rodaSvg(null, false)}<p class="pilula">${e.respondidos || 0} já escolheram a cor</p>`;
+  palco.ausentes(jogadores.filter((j) => j.ausente).map((j) => j.id));
+  // Telemóveis sem ligação em direto: os toques vêm pela base de dados
+  if (palco.fase === 'jogo' && Date.now() - mjTV.poll > 600 && presentes().some((j) => !mjTV.vivos.has(j.id))) {
+    mjTV.poll = Date.now(); const s = sala.seq;
+    sb.rpc('cr_mj_estado', { p_code: code }).then(({ data }) => { if (sala?.seq === s) for (const x of data || []) recebeToques(x.id, { s, e: x.dados?.toques }); }, () => {});
   }
-  // No foguete, na vizinha e no tiro não há relógio à vista: a graça é não saber quando
-  const comTempo = !resultado && !['foguete', 'vizinha', 'tiro'].includes(e.mj);
-  app.innerHTML = `<div class="tv">${topo}<div class="ecra-centro mj">${palco}
-    ${comTempo ? '<div class="tempo tempo-mj"><span class="seg" aria-hidden="true"></span><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>' : ''}
-    </div>${jogadoresTV()}${pausaTV()}</div>`;
-  atualizarTempos();
+  if ((mjTV.res || t > sala.fecha_em) && Date.now() - mjTV.enviado > 3000) { mjTV.enviado = Date.now(); sb.rpc('cr_mj_resultado', { p_code: code, p_res: mjTV.res || [] }).then(() => {}, () => {}); }
 }
-
-const FOGUETE_SVG = '<img class="obj" src="img/foguete.webp" alt="Foguete" draggable="false">';
-
-const RODA_ANG = [315, 45, 135, 225]; // azul, laranja, verde, rosa: graus a partir do topo, no sentido dos ponteiros
-function rodaSvg(vencedora, girar) {
-  const rot = vencedora == null ? 0 : 360 * 5 - RODA_ANG[Number(vencedora)];
-  return `<div class="roda"><div class="roda-disco ${girar ? 'gira' : ''}" style="transform:rotate(${girar ? rot : 0}deg);animation-delay:-${girar ? Math.round(visto()) : 0}ms"><img src="img/roda-disco.webp" alt="Roda da sorte" draggable="false"></div>
-    <svg class="roda-seta" viewBox="0 0 40 40" aria-hidden="true"><path d="M7 4 H33 L20 32 Z" fill="#FF6B5E" stroke="#16133A" stroke-width="3.5" stroke-linejoin="round"/></svg></div>`;
-}
-
-function atualizarMinijogo(t) {
+function tvMinijogo() {
   const e = sala.estado || {};
-  const x = local.extraSeq === sala.seq ? (local.extraObj || {}) : {};
-  if (e.mj === 'foguete') {
-    const c = document.getElementById('mj-foguete');
-    if (c) {
-      const pum = x.valor != null && t >= x.valor;
-      if (pum && !c.classList.contains('rebentou')) { const [cx, cy] = centroDe(c); rebentar(cx, cy, '#FFD45A', 90); rebentar(cx, cy, '#FF6B5E', 50); animarFesta(); if (!calmo()) tocarSom(4); }
-      c.classList.toggle('rebentou', pum);
-    }
-  } else if (e.mj === 'vizinha') {
-    const c = document.getElementById('mj-vizinha');
-    if (c) c.classList.toggle('acordada', x.valor != null && t >= x.valor);
-  } else if (e.mj === 'tiro') {
-    const p = document.getElementById('mj-pato');
-    if (p && x.valor != null) p.style.left = `calc(${Math.max(-10, Math.min(110, 50 + ((t - x.valor) / 2000) * 50))}% - 40px)`;
-  } else if (e.mj === 'sardinhas') {
-    const g = document.getElementById('mj-grelha');
-    const itens = x.itens || [];
-    if (g && itens.length) {
-      const k = Math.floor((t - sala.abre_em) / 600);
-      const it = itens[k];
-      const chave = it ? `${k}` : 'fim';
-      if (g.dataset.k !== chave) {
-        g.dataset.k = chave;
-        g.innerHTML = it ? `<div class="item">${it === 'sardinha' ? SARDINHA : it === 'bifana' ? BIFANA : FARTURA}</div>` : '';
-      }
-    }
-  } else if (e.mj === 'tocata') {
-    const seq = x.seq || [];
-    const k = Math.floor((t - sala.abre_em) / 700);
-    const dentro = (t - sala.abre_em) % 700 < 500;
-    INSTR.forEach((_, i) => document.getElementById(`instr-${i}`)?.classList.toggle('aceso', k >= 0 && k < seq.length && dentro && seq[k] === i));
-    if (k >= 0 && k < seq.length && dentro && anim.mjEfeito !== `${sala.seq}:${k}`) { anim.mjEfeito = `${sala.seq}:${k}`; somInstrumento(seq[k]); }
-  }
+  if (sala.fase !== 'resultado') { app.innerHTML = '<div class="tv"><div class="ecra-centro"><p class="suave">A abrir a barraca…</p></div></div>'; return; }
+  const m = MJ[e.mj] || { nome: 'Minijogo' };
+  const res = [...(e.mj_res || [])].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99));
+  app.innerHTML = `<div class="tv">${topoTV(`BARRACA · ${esc(m.nome.toUpperCase())}`, 'Voltinha à feira', true, 'var(--vermelho)')}<div class="ecra-centro mj"><div class="res-mj ${res.length > 5 ? 'muitos' : ''}"><div class="cartao"><span class="rotulo">${esc(m.nome)}</span>
+    ${res.map((r, k) => { const j = jogadores.find((y) => y.id === r.id); return `<div class="linha-mj ${r.pts ? 'ganhou' : ''}" style="--i:${k}"><span class="medalha m${r.pts ? r.pos : 0}">${r.pos ?? ''}</span>${j ? avatar(j.cor, 'var(--av)') : '<span></span>'}<span class="nome">${esc(nomeDe(r.id))}</span><span class="suave det">${esc(r.d || '')}</span><span class="pts" style="color:${r.pts ? 'var(--verde)' : 'var(--suave)'}">${r.pts ? '+' + r.pts : '—'}</span></div>`; }).join('') || '<p class="suave">Ninguém jogou desta vez.</p>'}</div></div></div>${jogadoresTV()}${pausaTV()}</div>`;
 }
 
+// ----- Telemóvel -----
+let canalMeu = null; let canalPronto = false;
+const mjTel = { seq: -1, painel: null, visto: 0, ola: 0, n: 0, fila: [], reserva: 0, preso: false, dedo: null };
+function canalDoTelemovel() {
+  if (modo !== 'jogador' || canalMeu || !eus()) return;
+  canalMeu = sb.channel(nomeCanal(eu)).on('broadcast', { event: 'p' }, ({ payload }) => {
+    if (!payload?.p) return; mjTel.visto = Date.now(); if (mjTel.seq === payload.s && JSON.stringify(mjTel.painel) === JSON.stringify(payload.p)) return;
+    mjTel.seq = payload.s; mjTel.painel = payload.p; if (sala?.fase === 'minijogo') render();
+  }).subscribe((s) => { canalPronto = s === 'SUBSCRIBED'; });
+}
+function telMjTick() {
+  canalDoTelemovel();
+  if (sala?.fase !== 'minijogo' || !canalMeu || !eus()) return;
+  if (app.firstElementChild?.dataset.mj !== chaveMj()) render(); // o comando mudou (ou a TV não deu sinal e fica o comando de reserva)
+  if (mjTel.olaSeq !== sala.seq || (Date.now() - mjTel.visto > 3500 && Date.now() - mjTel.ola > 2500)) { mjTel.olaSeq = sala.seq; mjTel.ola = Date.now(); if (canalPronto) canalMeu.send({ type: 'broadcast', event: 't', payload: { s: sala.seq, ola: 1 } }); }
+}
+function mandaToque(k, v) {
+  if (sala?.fase !== 'minijogo') return;
+  const t = agora(); mjTel.n = Math.max(mjTel.n + 1, Math.round(t)); if (mjTel.filaSeq !== sala.seq) { mjTel.filaSeq = sala.seq; mjTel.fila = []; }
+  mjTel.fila.push({ n: mjTel.n, t: Math.round(t), k, ...(v ? { v } : {}) }); mjTel.fila = mjTel.fila.slice(-10);
+  if (canalPronto) canalMeu.send({ type: 'broadcast', event: 't', payload: { s: sala.seq, e: mjTel.fila.slice(-4) } });
+  // A TV não deu sinal em direto: segue também pela base de dados
+  if ((!canalPronto || Date.now() - mjTel.visto > 5000) && !mjTel.reserva) mjTel.reserva = setTimeout(() => { mjTel.reserva = 0; sb.rpc('cr_mj_toques', { p_code: code, p_toques: mjTel.fila }).then(() => {}, () => {}); }, 120);
+}
+const painelMj = () => (mjTel.seq === sala.seq && mjTel.painel ? mjTel.painel : agora() > sala.abre_em ? MJ[sala.estado?.mj]?.painel : null);
+const chaveMj = () => `${sala.seq}|${JSON.stringify(painelMj())}|${eus()?.pontos}|${sala.pausa}|${souChefe()}`;
+const VOLANTE = '<div class="mjt-volante" data-mjt="volante"><svg viewBox="0 0 300 250" aria-hidden="true"><g fill="#4A449A"><path d="M150 16l40 46h-80z"/><path d="M150 234l40-46h-80z"/><path d="M20 125l50-40v80z"/><path d="M280 125l-50-40v80z"/></g><circle cx="150" cy="125" r="38" fill="#FFD45A" stroke="#16133A" stroke-width="5"/></svg></div>';
 function telMinijogo(me) {
-  const e = sala.estado || {};
-  const m = MJ[e.mj] || { nome: '', regra: '' };
-  const t = agora();
+  const e = sala.estado || {}; const m = MJ[e.mj] || { nome: '', regra: '', gesto: '' };
   if (sala.fase === 'resultado') {
-    const g = (e.ganhos || {})[eu] || 0;
-    const meu = (e.mj_res || []).find((r) => r.id === eu);
-    if (rodaAGirar()) return `<div class="palco"><img class="roda-tel" src="img/roda-disco.webp" alt="" draggable="false"><h2>A roda está a girar…</h2><p>${meu ? `Apostaste no ${CORNOMES[meu.valor] || ''}.` : 'Desta vez não apostaste.'} Olha para a TV!</p></div>`;
-    return `<div class="palco">${reacao(me, g ? 'feliz' : 'triste')}<p>${esc(m.nome)}</p><div class="grande" style="color:${g ? 'var(--verde)' : 'inherit'}">${g ? '+' + g : '—'}</div><p>${meu?.fora ? (e.mj === 'vizinha' ? 'A vizinha apanhou-te!' : e.mj === 'foguete' ? 'Carregaste cedo demais!' : 'Falhaste o alvo!') : g ? 'Boa!' : 'Desta vez não.'}</p></div>`;
+    const g = (e.ganhos || {})[eu] || 0; const meu = (e.mj_res || []).find((r) => r.id === eu);
+    return `<div class="palco">${reacao(me, g ? 'feliz' : 'triste')}<p>${esc(m.nome)}${meu?.d ? ` · ${esc(meu.d)}` : ''}</p><div class="grande" style="color:${g ? 'var(--verde)' : 'inherit'}">${g ? '+' + g : '—'}</div><p>${meu?.pos === 1 && g ? 'Ganhaste a barraca!' : meu?.pos ? `Ficaste em ${meu.pos}.º` : 'Desta vez não jogaste.'}</p></div>`;
   }
-  if (t < sala.abre_em) {
-    agendar(sala.abre_em - t);
-    return `<div class="palco">${OBJ_MJ[e.mj] ? `<img class="obj-tel" src="img/${OBJ_MJ[e.mj]}.webp" alt="" draggable="false">` : ''}<p>Barraca da feira</p><h2>${esc(m.nome)}</h2><p>${esc(m.regra)}</p></div>`;
-  }
-  const botaoGrande = (txt, sub, cor) => campainha(txt, sub, cor, { attrs: 'data-toque="mj"' });
-  if (e.mj === 'foguete' || e.mj === 'tiro') {
-    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Já está!</h2><p>Olha para a TV.</p></div>`;
-    return `<div class="palco">${botaoGrande(e.mj === 'foguete' ? 'PUM!' : 'DISPARA!', e.mj === 'foguete' ? 'só quando rebentar' : 'quando estiver na mira', me.cor)}</div>`;
-  }
-  if (e.mj === 'sacos') {
-    if (t > sala.fecha_em) return `<div class="palco"><h2>Meta!</h2><p>${local.mjCont} saltos</p></div>`;
-    return `<div class="palco">${botaoGrande('SALTA!', 'toca, toca, toca', me.cor)}<div class="grande" id="mj-cont">${local.mjCont}</div></div>`;
-  }
-  if (e.mj === 'vizinha') {
-    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Guardaste ${local.mjCont} manjericos</h2><p>Agora é esperar que os outros sejam apanhados.</p></div>`;
-    return `<div class="palco">${botaoGrande('ROUBA!', 'um manjerico por toque', me.cor)}<div class="conta-manj"><img class="manj" src="img/manjerico.webp" alt="Manjericos"><div class="grande" id="mj-cont">${local.mjCont}</div></div></div>
-      <button class="botao" data-acao="mj-guardar" style="width:100%">GUARDAR</button>`;
-  }
-  if (e.mj === 'sardinhas') {
-    if (t < e.ver_ate) { agendar(e.ver_ate - t); return `<div class="palco">${SARDINHA}<h2>Conta as sardinhas na TV!</h2><p>Só as sardinhas. Bifanas e farturas não contam.</p></div>`; }
-    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Resposta enviada</h2></div>`;
-    return `<div class="palco"><h2>Quantas sardinhas?</h2><div class="form-tel"><input class="campo" id="mj-num" inputmode="numeric" placeholder="Número" autocomplete="off"><button class="botao" data-acao="mj-numero">Enviar</button></div></div>`;
-  }
-  if (e.mj === 'tocata') {
-    if (t < e.ver_ate) { agendar(e.ver_ate - t); return `<div class="palco"><h2>Decora a tocata!</h2><p>Olha para a TV: vão tocar 6 instrumentos.</p></div>`; }
-    if (local.mjFeito === sala.seq) return `<div class="palco"><h2>Tocata enviada</h2><p>${local.mjSeq.map((i) => INSTR[i]).join(', ')}</p></div>`;
-    return `<div class="palco"><h2>Repete a tocata</h2><p>${local.mjSeq.length} de ${e.comprimento || 6}</p></div>
-      <div class="botoes-resp">${INSTR.map((n, i) => `<button class="resp instr-tel" data-toque="mj-instr" data-i="${i}" style="background:${OPCORES[i]}"><img src="img/${INSTR_IMG[i]}.webp" alt="" draggable="false">${n}</button>`).join('')}</div>`;
-  }
-  if (e.mj === 'roda') {
-    if (t > sala.fecha_em) return `<div class="palco"><h2>A roda vai girar…</h2></div>`;
-    return `<div class="palco"><h2>Em que cor apostas?</h2><p>${local.mjEscolha != null ? 'Escolheste ' + CORNOMES[local.mjEscolha] + '. Podes mudar.' : 'Escolhe uma.'}</p></div>
-      <div class="botoes-resp">${CORNOMES.map((n, i) => `<button class="resp ${local.mjEscolha === i ? 'escolhida' : ''}" data-toque="mj-cor" data-i="${i}" style="background:${OPCORES[i]}">${n}</button>`).join('')}</div>`;
-  }
-  return '';
+  const p = painelMj();
+  if (!p) return `<div class="palco"><p>Barraca da feira</p><h2>${esc(m.nome)}</h2><p class="mjt-regra">${esc(m.regra)}</p><p>${esc(m.gesto)}</p></div>`;
+  if (p.m) return `<div class="palco">${p.h ? reacao(me, p.h === 'bom' ? 'feliz' : 'triste') : ''}<h2>${esc(p.m)}</h2><p>${esc(p.s)}</p></div>`;
+  const s = `<p>${esc(p.s)}</p>`;
+  if (p.b === 'volante') return `<div class="palco mjt">${VOLANTE}${s}</div>`;
+  if (p.b === 'pista') return `<div class="palco mjt"><div class="mjt-pista" data-mjt="pista"><canvas id="mjt-mira"></canvas></div>${s}</div>`;
+  return `<div class="palco mjt">${p.b === 'corte' ? '<canvas class="mjt-corte" id="mjt-corte" data-mjt="toca"></canvas>' : ''}${campainha(p.t, '', p.c === 'quente' ? '#FF6B5E' : me.cor, { attrs: `data-mjt="${p.off ? 'nada' : p.b === 'segura' ? 'segura' : 'toca'}"`, estado: p.off ? 'premido' : '' })}${s}</div>`;
 }
-
-// Envio periódico dos toques na Corrida de Sacos e na Vizinha
-function telMjEnviar(final = false) {
-  if (modo !== 'jogador' || !sala || sala.fase !== 'minijogo') return;
-  const mj = sala.estado?.mj;
-  if (mj !== 'sacos' && mj !== 'vizinha') return;
-  if (local.mjFeito === sala.seq) return;
-  if (local.mjCont === local.mjEnviado && !final) return;
-  if (!final && Date.now() - (local.mjUltimo || 0) < 350) return;
-  local.mjUltimo = Date.now(); local.mjEnviado = local.mjCont;
-  sb.rpc('cr_mj', { p_code: code, p_t: agora(), p_valor: local.mjCont, p_dados: null });
+// A faca também anda no telemóvel, para o atraso da TV não estragar o corte
+function telMjCorte() {
+  const cv = document.getElementById('mjt-corte'); const p = sala?.fase === 'minijogo' ? painelMj() : null; if (!cv || p?.b !== 'corte') return;
+  requestAnimationFrame(telMjCorte); const k = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth; const h = cv.clientHeight; if (cv.width !== Math.round(w * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
+  const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); const W = Math.min(w * 0.82, h * 1.18); const y = h * 0.56; desenhaPetisco(c, p.k, w / 2, y, W); desenhaFaca(c, w / 2 + (faca(p.k, (agora() - p.z0) / 1000, p.fz) - 0.5) * W, y, W * 0.66);
 }
-
-// Ecrã principal: acompanha as corridas e fecha o minijogo
-async function tvMjConduzir(t) {
-  const e = sala.estado || {};
-  if ((e.mj === 'sacos' || e.mj === 'vizinha') && Date.now() - (local.mjPoll || 0) > 450) {
-    local.mjPoll = Date.now();
-    const { data } = await sb.rpc('cr_mj_estado', { p_code: code });
-    if (Array.isArray(data)) { local.mjVivo = data; if (sala?.fase === 'minijogo') render(); }
-  }
-  if (t < sala.abre_em) return;
-  const x = local.extraSeq === sala.seq ? (local.extraObj || {}) : {};
-  const umToque = ['foguete', 'tiro', 'sardinhas', 'tocata'].includes(e.mj);
-  const depoisSegredo = e.mj !== 'foguete' || (x.valor != null && t > x.valor + 300);
-  if (t > sala.fecha_em || (umToque && depoisSegredo && (e.respondidos || 0) >= (e.elegiveis || jogadores.length))) chamar('cr_mj_fechar');
+function pintaMira(d) {
+  const cv = document.getElementById('mjt-mira'); if (!cv) return; const k = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth; const h = cv.clientHeight; cv.width = w * k; cv.height = h * k; const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); const S = { x: w / 2, y: h * 0.36 }; const dx = d ? d.x : 0; const dy = d ? d.y : 0; const f = Math.hypot(dx, dy) / 150; const cor = eus()?.cor || '#6FA8FF';
+  if (d) { g.strokeStyle = '#FFD45A'; g.lineWidth = 7; g.lineCap = 'round'; g.setLineDash([2, 14]); g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(S.x - dx * 0.72, S.y - dy * 0.72); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(247,244,255,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(S.x + dx, S.y + dy); g.stroke(); }
+  g.beginPath(); g.arc(S.x + dx, S.y + dy, 34, 0, 7); g.fillStyle = cor; g.fill(); g.lineWidth = 5; g.strokeStyle = '#16133A'; g.stroke(); g.beginPath(); g.arc(S.x + dx, S.y + dy, 15, 0, 7); g.lineWidth = 4; g.stroke();
+  if (d) { g.fillStyle = '#38337A'; g.fillRect(20, h - 24, w - 40, 10); g.fillStyle = f > 0.86 ? '#FF6B5E' : '#FFD45A'; g.fillRect(20, h - 24, (w - 40) * Math.min(1, f), 10); }
 }
+function mjDepoisDeDesenhar() { if (document.getElementById('mjt-mira')) pintaMira(null); if (document.getElementById('mjt-corte')) telMjCorte(); }
+app.addEventListener('touchstart', (ev) => { if (ev.target.closest?.('[data-mjt]')) ev.preventDefault(); }, { passive: false });
+app.addEventListener('contextmenu', (ev) => { if (modo === 'jogador') ev.preventDefault(); });
+app.addEventListener('pointerdown', (ev) => {
+  const b = ev.target.closest('[data-mjt]'); if (!b || sala?.fase !== 'minijogo') return; ev.preventDefault(); const q = b.dataset.mjt; if (q === 'nada') return;
+  if (q === 'volante' || q === 'pista') { const r = b.getBoundingClientRect(); mjTel.dedo = { q, id: ev.pointerId, x: ev.clientX, y: ev.clientY, cx: ev.clientX - r.left - r.width / 2, cy: ev.clientY - r.top - r.height / 2, virou: false, d: null }; return; }
+  mandaToque(q); navigator.vibrate?.(q === 'segura' ? 15 : 30); bip(q === 'segura' ? 200 : 700, 0.05); b.classList.add('premido'); if (q === 'segura') mjTel.preso = b; else setTimeout(() => b.classList.remove('premido'), 110);
+});
+addEventListener('pointermove', (ev) => {
+  const d = mjTel.dedo; if (!d || ev.pointerId !== d.id) return; let x = ev.clientX - d.x; let y = ev.clientY - d.y;
+  if (d.q === 'volante') { if (Math.hypot(x, y) > 15) { viraMj(x, y); d.x = ev.clientX; d.y = ev.clientY; d.virou = true; } return; }
+  y = Math.max(0, y); const n = Math.hypot(x, y); if (n > 150) { x *= 150 / n; y *= 150 / n; } d.d = { x, y }; pintaMira(d.d);
+});
+let ultimaVolta = '';
+function viraMj(x, y) { const v = Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)]; const k = `${v}`; if (k === ultimaVolta && Date.now() - (mjTel.volta || 0) < 160) return; ultimaVolta = k; mjTel.volta = Date.now(); mandaToque('vira', v); navigator.vibrate?.(12); }
+function soltaMj(ev) {
+  if (mjTel.preso) { mjTel.preso.classList.remove('premido'); mjTel.preso = false; mandaToque('larga'); }
+  const d = mjTel.dedo; if (!d || (ev.pointerId != null && ev.pointerId !== d.id)) return; mjTel.dedo = null;
+  if (d.q === 'volante') { if (!d.virou && ev.type === 'pointerup') viraMj(d.cx, d.cy); return; }
+  const n = d.d ? Math.hypot(d.d.x, d.d.y) : 0; if (n < 22 || ev.type !== 'pointerup') { pintaMira(null); return; }
+  mandaToque('lanca', [+Math.atan2(-d.d.x, d.d.y).toFixed(4), +(n / 150).toFixed(4)]); navigator.vibrate?.(30); bip(500, 0.08); const el = document.querySelector('.mjt-pista'); if (el) el.style.opacity = 0.35;
+}
+addEventListener('pointerup', soltaMj); addEventListener('pointercancel', soltaMj); addEventListener('blur', () => soltaMj({ type: 'blur' }));
 
 // ---------- Telemóvel ----------
 const fimPorRevelar = () => sala?.fase === 'fim' && visto() < temposFim()[Math.min(2, Math.max(0, posicaoMinha()))];
@@ -1423,7 +1354,7 @@ function cabecaTel(me, etiqueta) {
 // Tempo que falta, também no telemóvel
 function tempoTel() {
   const e = sala.estado || {}; const t = agora();
-  const aberta = (sala.fase === 'pergunta' || (sala.fase === 'minijogo' && !['foguete', 'vizinha', 'tiro'].includes(e.mj))) && t >= sala.abre_em && (t < sala.fecha_em || e.respondente);
+  const aberta = sala.fase === 'pergunta' && t >= sala.abre_em && (t < sala.fecha_em || e.respondente);
   if (!aberta || (e.tipo === 'rifa' && t < e.pergunta_em)) return '<div class="tempo tempo-tel vazio"></div>';
   return '<div class="tempo tempo-tel"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>';
 }
@@ -1441,7 +1372,7 @@ function rodapeTel() {
 function comandoTel() {
   if (!sala || !temComando()) return '';
   if (local.verJogadores && souChefe() && sala.fase === 'resultado') return painelJogadores();
-  if (sala.fase === 'resultado' && !porEscolher() && !rodaAGirar()) {
+  if (sala.fase === 'resultado' && !porEscolher()) {
     if (souChefe()) return sala.pausa
       ? '<div class="comando"><button class="botao" data-acao="seguinte">Continuar o jogo</button></div>'
       : '<div class="comando"><button class="botao secundario" data-acao="pausa" data-v="1">Pausa</button><button class="botao" data-acao="seguinte">Seguinte</button></div>';
@@ -1485,10 +1416,13 @@ function renderTel() {
     return;
   }
   if (!me) return telEntrar();
-  if (sala.seq !== local.seq) { local.seq = sala.seq; local.escolha = null; local.toquei = false; local.ordem = []; local.modoPartida = null; local.mjCont = 0; local.mjEnviado = 0; local.mjSeq = []; local.mjEscolha = null; lerRespostas(); }
+  if (sala.seq !== local.seq) { local.seq = sala.seq; local.escolha = null; local.toquei = false; local.ordem = []; local.modoPartida = null; lerRespostas(); }
   const e = sala.estado || {};
   const tipo = TIPOS[e.tipo];
   const t = agora();
+  // A meio de um minijogo só se redesenha quando o comando muda: o dedo pode estar em cima do botão
+  const mjK = sala.fase === 'minijogo' ? chaveMj() : '';
+  if (mjK && app.firstElementChild?.dataset.mj === mjK) return;
   let corpo = '';
 
   if (sala.fase === 'espera') {
@@ -1569,6 +1503,7 @@ function renderTel() {
   }
   const etiqueta = e.tipo === 'minijogo' ? (MJ[e.mj]?.curto || '') : tipo && sala.fase !== 'espera' && sala.fase !== 'fim' ? (tipo.curto || tipo.nome) : '';
   app.innerHTML = `<div class="tel">${cabecaTel(me, etiqueta)}${corpo}${rodapeTel()}</div>`;
+  if (mjK) { app.firstElementChild.dataset.mj = mjK; mjDepoisDeDesenhar(); }
   atualizarTempos();
 }
 
@@ -1652,15 +1587,7 @@ function desenhoSvg(completo) {
 
 // O ecrã principal vai buscar a música ou o desenho da pergunta (só ele os pode ver)
 async function prepararExtra() {
-  if (modo !== 'tv' || !sala || !souHost() || !['pergunta', 'resultado', 'minijogo'].includes(sala.fase)) return;
-  if (sala.estado?.tipo === 'minijogo') {
-    if (local.extraSeq === sala.seq) return;
-    local.extraSeq = sala.seq; local.extraObj = null; local.mjVivo = [];
-    const seq = sala.seq;
-    const { data } = await sb.rpc('cr_extra', { p_code: code });
-    if (seq === sala.seq) { local.extraObj = data || {}; render(); }
-    return;
-  }
+  if (modo !== 'tv' || !sala || !souHost() || !['pergunta', 'resultado'].includes(sala.fase)) return;
   const f = sala.estado?.formato;
   if (f !== 'musica' && f !== 'desenho') return;
   if (local.extraSeq === sala.seq) return;
@@ -1734,41 +1661,6 @@ app.addEventListener('pointerdown', async (ev) => {
   if (!b || !sala) return;
   ev.preventDefault();
   const t = agora();
-  if (b.dataset.toque === 'mj') {
-    const mj = sala.estado?.mj;
-    if (mj === 'sacos' || mj === 'vizinha') {
-      if (t > sala.fecha_em || local.mjFeito === sala.seq) return;
-      local.mjCont += 1;
-      bip(500 + (local.mjCont % 5) * 60, 0.03);
-      const c = document.getElementById('mj-cont');
-      if (c) c.textContent = local.mjCont;
-      return;
-    }
-    if (local.mjFeito === sala.seq) return;
-    local.mjFeito = sala.seq;
-    bip(900); navigator.vibrate?.(40);
-    render(true);
-    await sb.rpc('cr_mj', { p_code: code, p_t: t, p_valor: null, p_dados: null });
-    return;
-  }
-  if (b.dataset.toque === 'mj-instr') {
-    if (local.mjFeito === sala.seq) return;
-    local.mjSeq.push(Number(b.dataset.i));
-    bip(330 + Number(b.dataset.i) * 110, 0.12);
-    if (local.mjSeq.length >= (sala.estado?.comprimento || 6)) {
-      local.mjFeito = sala.seq;
-      render(true);
-      await sb.rpc('cr_mj', { p_code: code, p_t: t, p_valor: null, p_dados: { seq: local.mjSeq } });
-    } else render(true);
-    return;
-  }
-  if (b.dataset.toque === 'mj-cor') {
-    local.mjEscolha = Number(b.dataset.i);
-    bip(600);
-    render(true);
-    await sb.rpc('cr_mj', { p_code: code, p_t: t, p_valor: local.mjEscolha, p_dados: null });
-    return;
-  }
   if (b.dataset.toque === 'ordem') {
     const i = Number(b.dataset.i);
     if (local.escolha != null || local.ordem.includes(i)) return;
@@ -1841,6 +1733,7 @@ app.addEventListener('click', async (ev) => {
       render(true);
     } else if (acao === 'opcao-tv') {
       guardar(b.dataset.v, opcaoTV(b.dataset.v, true) ? '0' : '1');
+      if (b.dataset.v === 'carrega.3d') { document.getElementById('mj-palco')?.remove(); palco = null; aAbrirPalco = null; abrirPalco(); }
       if (b.dataset.v === 'carrega.voz' && opcaoTV('carrega.voz', true)) falar('Olá! Eu sou o Galo de Barcelos.');
       render(true);
     } else if (acao === 'cor') {
@@ -1887,19 +1780,6 @@ app.addEventListener('click', async (ev) => {
       local.verJogadores = false;
       if (local.pausaDaLista) { local.pausaDaLista = false; await sb.rpc('cr_pausa', { p_code: code, p_ligada: false }); }
       await sb.rpc('cr_chefe', { p_code: code, p_para: b.dataset.v });
-    } else if (acao === 'mj-guardar') {
-      if (local.mjFeito === sala.seq) return;
-      local.mjFeito = sala.seq;
-      bip(400, 0.2);
-      render(true);
-      await sb.rpc('cr_mj', { p_code: code, p_t: agora(), p_valor: local.mjCont, p_dados: { guardar: true } });
-    } else if (acao === 'mj-numero') {
-      const v = Number(document.getElementById('mj-num')?.value);
-      if (!Number.isFinite(v)) return;
-      local.mjFeito = sala.seq;
-      document.activeElement?.blur?.();
-      render(true);
-      await sb.rpc('cr_mj', { p_code: code, p_t: agora(), p_valor: v, p_dados: null });
     } else if (acao === 'minijogos') {
       await sb.rpc('cr_config_mj', { p_code: code, p_ligado: b.dataset.v === '1' });
     } else if (acao === 'apostar') {
@@ -1978,9 +1858,10 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); telMjEnviar(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); } else telMjTick(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
   darSinal(true);
-  setInterval(darSinal, 1000);
+  if (modo === 'tv') setTimeout(() => abrirPalco()?.then((p) => p?.preparar()), 2500);
+  setInterval(() => { darSinal(); canaisDaTV(); }, 1000);
   setInterval(() => { if (document.visibilityState === 'visible') recarregar(); }, 4000);
   setInterval(sincronizar, 60000);
 }

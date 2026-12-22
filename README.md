@@ -14,7 +14,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 
 - No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.
 - Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (o Galo lê a pergunta em voz alta).
-- Nas barracas, entre rondas: **Foguete**, **Corrida de Sacos**, **Não Acordes a Vizinha**, **Tiro ao Alvo**, **Conta as Sardinhas**, **Tocata** e **Roda da Sorte**.
+- Nas barracas, um minijogo a cada duas rondas (2 na partida curta, 3 na normal e 5 na longa): **Carrinhos de Choque**, **Estrado a Cair**, **Cinco na Grelha**, **Corta ao Meio**, **Foguete na Mão**, **Salto à Fogueira** e **Malha**. O primeiro ganha 500 pontos e o último zero.
 
 ## Extras
 
@@ -25,7 +25,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 
 ## Justiça
 
-Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, com os relógios acertados com o servidor, e não pela ordem de chegada. As respostas certas e os momentos secretos dos minijogos ficam só no servidor.
+Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, com os relógios acertados com o servidor, e não pela ordem de chegada. As respostas certas ficam só no servidor. Nos minijogos, a TV recua até ao instante em que cada um tocou, para a rede não decidir quem ganha.
 
 ## Conteúdo
 
@@ -33,7 +33,13 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 
 ## Ilustrações
 
-Todas as imagens estão em `img/` (WebP): 11 poses do Galo, 8 cabeçudos (cara e corpo inteiro), 15 emblemas das rondas, 5 cenários, objetos dos minijogos e da tocata, prémios da quermesse, logótipo e ícones.
+Todas as imagens estão em `img/` (WebP): 11 poses do Galo, 8 cabeçudos (cara e corpo inteiro), 15 emblemas das rondas, 5 cenários, petiscos e objetos das barracas, prémios da quermesse, logótipo e ícones.
+
+## Minijogos em 3D
+
+- A TV corre o jogo (`mj/regras.js`) e desenha-o em 3D com three.js (`mj/cena3d.js`). Se o ecrã for lento, baixa primeiro a qualidade e depois passa sozinho à versão simples (`mj/cena2d.js`). No lobby há um botão para ligar ou desligar o 3D.
+- `?3d` no endereço obriga a ficar em 3D.
+- Cada telemóvel fala com a TV por um canal de mensagens em direto (Supabase Realtime Broadcast). Se esse canal falhar, os toques seguem pela base de dados.
 
 ## Técnica
 
