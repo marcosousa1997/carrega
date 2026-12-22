@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { desenhaPetisco, desenhaFaca, faca } from './mj/petiscos.js?v=25';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=26';
 
-const VERSAO = 25;
+const VERSAO = 26;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -104,10 +104,8 @@ const PREMIO_IMG = ['faqueiro', 'galo', 'porco'];
 const emblema = (tipo, cls = '') => EMBLEMAS.has(tipo) ? `<img class="emblema ${cls}" src="img/ronda-${tipo.replace(/_/g, '-')}.webp" alt="" draggable="false">` : '';
 // Campainha de concurso: cúpula na cor do jogador, aro escuro e base amarela
 function campainha(txt, sub, cor, { tag = 'button', attrs = '', estado = '' } = {}) {
-  return `<${tag} class="campainha ${estado}" style="--cor:${esc(cor)}" ${attrs}>
-    <span class="cp-base" aria-hidden="true"></span><span class="cp-aro" aria-hidden="true"></span>
-    <span class="cp-cupula"><span class="cp-txt">${txt}</span></span>
-    ${sub ? `<small class="cp-sub">${sub}</small>` : ''}</${tag}>`;
+  return `<${tag} class="campainha ${estado}" style="--img:url(img/botao-${cabDe(cor) || 'azul'}.webp);--k:${Math.min(0.155, 0.82 / txt.length).toFixed(3)}" ${attrs}><span class="cp-luz" aria-hidden="true"></span>
+    <span class="cp-txt">${txt}</span>${sub ? `<small class="cp-sub">${sub}</small>` : ''}</${tag}>`;
 }
 function avatar(cor, tam = 48) {
   const n = cabDe(cor);
@@ -246,6 +244,15 @@ function bip(freq = 660, dur = 0.08) {
     const o = audio.createOscillator(); const g = audio.createGain();
     o.frequency.value = freq; g.gain.value = 0.15;
     o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+  } catch {}
+}
+// Estalido de botão a sério: um sopro de ruído muito curto
+let ruido = null;
+function clac(f = 1500, vol = 0.3) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (!ruido) { ruido = audio.createBuffer(1, Math.round(audio.sampleRate * 0.045), audio.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.16)); }
+    const s = audio.createBufferSource(); s.buffer = ruido; const b = audio.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 1.1; const g = audio.createGain(); g.gain.value = vol * 2.2; s.connect(b); b.connect(g); g.connect(audio.destination); s.start();
   } catch {}
 }
 let travao = null;
@@ -1198,7 +1205,7 @@ const MJ = {
   carrinhos: { curto: 'Carrinhos', nome: 'Carrinhos de Choque', regra: 'Atirem os outros para fora da pista!', gesto: 'Segura o botão para acelerar. Larga para rodar.', painel: { b: 'segura', t: 'ACELERA!', s: 'Segura para acelerar, larga para rodar.' } },
   estrado: { curto: 'Estrado', nome: 'Estrado a Cair', regra: 'As tábuas que pisam caem. Ganha o último de pé!', gesto: 'Arrasta o dedo para virar.', painel: { b: 'volante', s: 'Arrasta para onde queres virar.' } },
   grelha: { curto: 'Grelha', nome: 'Cinco na Grelha', regra: 'Carreguem quando houver exatamente 5 iguais!', gesto: 'O primeiro ganha 1 ponto. Quem se enganar perde 1.', painel: { b: 'toca', t: 'CINCO!', s: 'Carrega quando houver exatamente 5 iguais.' } },
-  corte: { curto: 'Corte', nome: 'Corta ao Meio', regra: 'Cortem cada petisco em duas metades iguais!', gesto: 'Um toque corta. São 3 petiscos.', painel: { b: 'toca', t: 'CORTA!', s: 'Corta quando a faca estiver a meio.' } },
+  corte: { curto: 'Corte', nome: 'Corta ao Meio', regra: 'Cortem cada petisco em duas metades iguais!', gesto: 'Um toque corta. São 3 petiscos.', painel: { b: 'corte', t: 'CORTA!', s: 'Corta quando a faca estiver a meio.' } },
   foguete: { curto: 'Foguete', nome: 'Foguete na Mão', regra: 'Atirem-no o mais tarde que puderem, antes do PUM!', gesto: 'Um toque atira. No vermelho pode rebentar a qualquer momento.', painel: { b: 'toca', t: 'ATIRA!', s: 'Aguenta… mas não demais.' } },
   fogueira: { curto: 'Fogueira', nome: 'Salto à Fogueira', regra: 'Saltem as chamas! À segunda queimadela ficam de fora.', gesto: 'Um toque salta. Quem sair pode soprar para tramar os outros.', painel: { b: 'toca', t: 'SALTA!', s: 'Salta quando a chama chegar aos pés.' } },
   malha: { curto: 'Malha', nome: 'Malha', regra: 'Fiquem mais perto do pino do que os outros!', gesto: 'Puxa para trás e larga. São 3 lançamentos.', painel: { b: 'pista', s: 'Puxa para trás e larga.' } },
@@ -1271,11 +1278,12 @@ function canalDoTelemovel() {
   if (modo !== 'jogador' || canalMeu || !eus()) return;
   canalMeu = sb.channel(nomeCanal(eu)).on('broadcast', { event: 'p' }, ({ payload }) => {
     if (!payload?.p) return; mjTel.visto = Date.now(); if (mjTel.seq === payload.s && JSON.stringify(mjTel.painel) === JSON.stringify(payload.p)) return;
-    mjTel.seq = payload.s; mjTel.painel = payload.p; if (sala?.fase === 'minijogo') render();
+    const antigo = mjTel.painel?.m; mjTel.seq = payload.s; mjTel.painel = payload.p; if (payload.p.h === 'mau' && payload.p.m && payload.p.m !== antigo) navigator.vibrate?.([60, 40, 160]); if (sala?.fase === 'minijogo') render();
   }).subscribe((s) => { canalPronto = s === 'SUBSCRIBED'; });
 }
 function telMjTick() {
   canalDoTelemovel();
+  if (!mjTel.pronto && eus()) { mjTel.pronto = true; prepararComando(cabDe(eus().cor) || 'azul'); }
   if (sala?.fase !== 'minijogo' || !canalMeu || !eus()) return;
   if (app.firstElementChild?.dataset.mj !== chaveMj()) render(); // o comando mudou (ou a TV não deu sinal e fica o comando de reserva)
   if (mjTel.olaSeq !== sala.seq || (Date.now() - mjTel.visto > 3500 && Date.now() - mjTel.ola > 2500)) { mjTel.olaSeq = sala.seq; mjTel.ola = Date.now(); if (canalPronto) canalMeu.send({ type: 'broadcast', event: 't', payload: { s: sala.seq, ola: 1 } }); }
@@ -1288,56 +1296,52 @@ function mandaToque(k, v) {
   // A TV não deu sinal em direto: segue também pela base de dados
   if ((!canalPronto || Date.now() - mjTel.visto > 5000) && !mjTel.reserva) mjTel.reserva = setTimeout(() => { mjTel.reserva = 0; sb.rpc('cr_mj_toques', { p_code: code, p_toques: mjTel.fila }).then(() => {}, () => {}); }, 120);
 }
-const painelMj = () => (mjTel.seq === sala.seq && mjTel.painel ? mjTel.painel : agora() > sala.abre_em ? MJ[sala.estado?.mj]?.painel : null);
-const chaveMj = () => `${sala.seq}|${JSON.stringify(painelMj())}|${eus()?.pontos}|${sala.pausa}|${souChefe()}`;
-const VOLANTE = '<div class="mjt-volante" data-mjt="volante"><svg viewBox="0 0 300 250" aria-hidden="true"><g fill="#4A449A"><path d="M150 16l40 46h-80z"/><path d="M150 234l40-46h-80z"/><path d="M20 125l50-40v80z"/><path d="M280 125l-50-40v80z"/></g><circle cx="150" cy="125" r="38" fill="#FFD45A" stroke="#16133A" stroke-width="5"/></svg></div>';
+const reservaMj = (m) => (m?.painel.b === 'corte' ? { ...m.painel, b: 'toca', cego: 1, s: 'Corta quando a faca da TV estiver a meio.' } : m?.painel);
+const painelMj = () => (mjTel.seq === sala.seq && mjTel.painel ? mjTel.painel : agora() > sala.abre_em ? reservaMj(MJ[sala.estado?.mj]) : null);
+// v (pontos) e g (ângulo do carrinho) atualizam-se sem redesenhar
+const chaveMj = () => { const p = painelMj(); return `${sala.seq}|${JSON.stringify(p && { ...p, v: 0, g: 0 })}|${eus()?.pontos}|${sala.pausa}|${souChefe()}`; };
 function telMinijogo(me) {
   const e = sala.estado || {}; const m = MJ[e.mj] || { nome: '', regra: '', gesto: '' };
   if (sala.fase === 'resultado') {
     const g = (e.ganhos || {})[eu] || 0; const meu = (e.mj_res || []).find((r) => r.id === eu);
     return `<div class="palco">${reacao(me, g ? 'feliz' : 'triste')}<p>${esc(m.nome)}${meu?.d ? ` · ${esc(meu.d)}` : ''}</p><div class="grande" style="color:${g ? 'var(--verde)' : 'inherit'}">${g ? '+' + g : '—'}</div><p>${meu?.pos === 1 && g ? 'Ganhaste a barraca!' : meu?.pos ? `Ficaste em ${meu.pos}.º` : 'Desta vez não jogaste.'}</p></div>`;
   }
-  const p = painelMj();
-  if (!p) return `<div class="palco"><p>Barraca da feira</p><h2>${esc(m.nome)}</h2><p class="mjt-regra">${esc(m.regra)}</p><p>${esc(m.gesto)}</p></div>`;
-  if (p.m) return `<div class="palco">${p.h ? reacao(me, p.h === 'bom' ? 'feliz' : 'triste') : ''}<h2>${esc(p.m)}</h2><p>${esc(p.s)}</p></div>`;
-  const s = `<p>${esc(p.s)}</p>`;
-  if (p.b === 'volante') return `<div class="palco mjt">${VOLANTE}${s}</div>`;
-  if (p.b === 'pista') return `<div class="palco mjt"><div class="mjt-pista" data-mjt="pista"><canvas id="mjt-mira"></canvas></div>${s}</div>`;
-  return `<div class="palco mjt">${p.b === 'corte' ? '<canvas class="mjt-corte" id="mjt-corte" data-mjt="toca"></canvas>' : ''}${campainha(p.t, '', p.c === 'quente' ? '#FF6B5E' : me.cor, { attrs: `data-mjt="${p.off ? 'nada' : p.b === 'segura' ? 'segura' : 'toca'}"`, estado: p.off ? 'premido' : '' })}${s}</div>`;
+  const p = painelMj(); if (!MJ[e.mj]) return `<div class="palco"><h2>${esc(m.nome)}</h2></div>`;
+  if (p?.m) return `<div class="palco cmd-msg">${p.h ? reacao(me, p.h === 'bom' ? 'feliz' : 'triste') : ''}<h2>${esc(p.m)}</h2><p>${esc(p.s)}</p></div>`;
+  // Enquanto a TV explica, o comando já está na mão para experimentar
+  return htmlComando(e.mj, p || m.painel, { esc, cor: me.cor, cab: cabDe(me.cor) || 'azul', treino: !p, nome: m.nome, regra: m.regra, gesto: m.gesto, campainha: (t, cor, estado) => campainha(t, '', cor, { tag: 'div', estado }) });
 }
-// A faca também anda no telemóvel, para o atraso da TV não estragar o corte
-function telMjCorte() {
-  const cv = document.getElementById('mjt-corte'); const p = sala?.fase === 'minijogo' ? painelMj() : null; if (!cv || p?.b !== 'corte') return;
-  requestAnimationFrame(telMjCorte); const k = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth; const h = cv.clientHeight; if (cv.width !== Math.round(w * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
-  const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, w, h); const W = Math.min(w * 0.82, h * 1.18); const y = h * 0.56; desenhaPetisco(c, p.k, w / 2, y, W); desenhaFaca(c, w / 2 + (faca(p.k, (agora() - p.z0) / 1000, p.fz) - 0.5) * W, y, W * 0.66);
+function mjDepoisDeDesenhar() {
+  if (!document.querySelector('.cmd')) return;
+  ligar(() => { const me = eus(); const m = MJ[sala?.estado?.mj]; if (!me || !m || sala.fase !== 'minijogo') return null; const p = painelMj(); return { mj: sala.estado.mj, p: p || m.painel, treino: !p, agora: agora(), cab: cabDe(me.cor) || 'azul' }; });
 }
-function pintaMira(d) {
-  const cv = document.getElementById('mjt-mira'); if (!cv) return; const k = Math.min(2, devicePixelRatio || 1); const w = cv.clientWidth; const h = cv.clientHeight; cv.width = w * k; cv.height = h * k; const g = cv.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); const S = { x: w / 2, y: h * 0.36 }; const dx = d ? d.x : 0; const dy = d ? d.y : 0; const f = Math.hypot(dx, dy) / 150; const cor = eus()?.cor || '#6FA8FF';
-  if (d) { g.strokeStyle = '#FFD45A'; g.lineWidth = 7; g.lineCap = 'round'; g.setLineDash([2, 14]); g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(S.x - dx * 0.72, S.y - dy * 0.72); g.stroke(); g.setLineDash([]); g.strokeStyle = 'rgba(247,244,255,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(S.x, S.y); g.lineTo(S.x + dx, S.y + dy); g.stroke(); }
-  g.beginPath(); g.arc(S.x + dx, S.y + dy, 34, 0, 7); g.fillStyle = cor; g.fill(); g.lineWidth = 5; g.strokeStyle = '#16133A'; g.stroke(); g.beginPath(); g.arc(S.x + dx, S.y + dy, 15, 0, 7); g.lineWidth = 4; g.stroke();
-  if (d) { g.fillStyle = '#38337A'; g.fillRect(20, h - 24, w - 40, 10); g.fillStyle = f > 0.86 ? '#FF6B5E' : '#FFD45A'; g.fillRect(20, h - 24, (w - 40) * Math.min(1, f), 10); }
-}
-function mjDepoisDeDesenhar() { if (document.getElementById('mjt-mira')) pintaMira(null); if (document.getElementById('mjt-corte')) telMjCorte(); }
 app.addEventListener('touchstart', (ev) => { if (ev.target.closest?.('[data-mjt]')) ev.preventDefault(); }, { passive: false });
 app.addEventListener('contextmenu', (ev) => { if (modo === 'jogador') ev.preventDefault(); });
 app.addEventListener('pointerdown', (ev) => {
   const b = ev.target.closest('[data-mjt]'); if (!b || sala?.fase !== 'minijogo') return; ev.preventDefault(); const q = b.dataset.mjt; if (q === 'nada') return;
-  if (q === 'volante' || q === 'pista') { const r = b.getBoundingClientRect(); mjTel.dedo = { q, id: ev.pointerId, x: ev.clientX, y: ev.clientY, cx: ev.clientX - r.left - r.width / 2, cy: ev.clientY - r.top - r.height / 2, virou: false, d: null }; return; }
-  mandaToque(q); navigator.vibrate?.(q === 'segura' ? 15 : 30); bip(q === 'segura' ? 200 : 700, 0.05); b.classList.add('premido'); if (q === 'segura') mjTel.preso = b; else setTimeout(() => b.classList.remove('premido'), 110);
+  const mj = sala.estado?.mj; const p = painelMj(); const treino = !p; const desde = performance.now() - dedo.t;
+  if (q === 'volante' || q === 'pista') { const r = (document.getElementById('cmd-man') || b).getBoundingClientRect(); mjTel.dedo = { q, treino, id: ev.pointerId, x: ev.clientX, y: ev.clientY, cx: ev.clientX - r.left - r.width / 2, cy: ev.clientY - r.top - r.height * 0.55, virou: false, d: null }; if (q === 'volante') dedo.preme = true; return; }
+  if ((mj === 'corte' || mj === 'foguete') && desde < 1200) return; // um toque chega
+  if (mj === 'corte' && !p?.cego) { if (!treino && agora() - p.z0 < 200) return; cortou(p, agora()); }
+  dedo.t = performance.now(); if (!treino) mandaToque(q); b.classList.add('premido');
+  if (q === 'segura') { dedo.preme = true; mjTel.preso = b; navigator.vibrate?.(15); clac(500); } else { navigator.vibrate?.(30); clac(mj === 'corte' ? 2600 : 1500); setTimeout(() => b.classList.remove('premido'), 140); }
 });
 addEventListener('pointermove', (ev) => {
   const d = mjTel.dedo; if (!d || ev.pointerId !== d.id) return; let x = ev.clientX - d.x; let y = ev.clientY - d.y;
-  if (d.q === 'volante') { if (Math.hypot(x, y) > 15) { viraMj(x, y); d.x = ev.clientX; d.y = ev.clientY; d.virou = true; } return; }
-  y = Math.max(0, y); const n = Math.hypot(x, y); if (n > 150) { x *= 150 / n; y *= 150 / n; } d.d = { x, y }; pintaMira(d.d);
+  if (d.q === 'volante') { if (Math.hypot(x, y) > 15) { viraMj(x, y, d.treino); d.x = ev.clientX; d.y = ev.clientY; d.virou = true; } return; }
+  y = Math.max(0, y); const n = Math.hypot(x, y); const mx = dedo.max; if (n > mx) { x *= mx / n; y *= mx / n; } d.d = { x, y }; dedo.puxa = d.d;
 });
 let ultimaVolta = '';
-function viraMj(x, y) { const v = Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)]; const k = `${v}`; if (k === ultimaVolta && Date.now() - (mjTel.volta || 0) < 160) return; ultimaVolta = k; mjTel.volta = Date.now(); mandaToque('vira', v); navigator.vibrate?.(12); }
+function viraMj(x, y, treino) {
+  const v = Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)]; const k = `${v}`; if (k === ultimaVolta && Date.now() - (mjTel.volta || 0) < 160) return;
+  ultimaVolta = k; mjTel.volta = Date.now(); dedo.dir = v[0] ? (v[0] > 0 ? 'd' : 'e') : v[1] > 0 ? 'b' : 't'; dedo.dirT = performance.now(); if (!treino) mandaToque('vira', v); navigator.vibrate?.(12); clac(1100, 0.12);
+}
 function soltaMj(ev) {
-  if (mjTel.preso) { mjTel.preso.classList.remove('premido'); mjTel.preso = false; mandaToque('larga'); }
-  const d = mjTel.dedo; if (!d || (ev.pointerId != null && ev.pointerId !== d.id)) return; mjTel.dedo = null;
-  if (d.q === 'volante') { if (!d.virou && ev.type === 'pointerup') viraMj(d.cx, d.cy); return; }
-  const n = d.d ? Math.hypot(d.d.x, d.d.y) : 0; if (n < 22 || ev.type !== 'pointerup') { pintaMira(null); return; }
-  mandaToque('lanca', [+Math.atan2(-d.d.x, d.d.y).toFixed(4), +(n / 150).toFixed(4)]); navigator.vibrate?.(30); bip(500, 0.08); const el = document.querySelector('.mjt-pista'); if (el) el.style.opacity = 0.35;
+  if (mjTel.preso) { mjTel.preso.classList.remove('premido'); mjTel.preso = false; dedo.preme = false; if (painelMj()) mandaToque('larga'); clac(800, 0.12); }
+  const d = mjTel.dedo; if (!d || (ev.pointerId != null && ev.pointerId !== d.id)) return; mjTel.dedo = null; dedo.puxa = null;
+  if (d.q === 'volante') { dedo.preme = false; if (!d.virou && ev.type === 'pointerup') viraMj(d.cx, d.cy, d.treino); return; }
+  const n = d.d ? Math.hypot(d.d.x, d.d.y) : 0; if (n < 22 || ev.type !== 'pointerup' || document.querySelector('.cmd')?.dataset.mjt !== 'pista') return;
+  const l = [+Math.atan2(-d.d.x, d.d.y).toFixed(4), +(n / dedo.max).toFixed(4)]; dedo.lanca = l; dedo.t = performance.now(); if (!d.treino) mandaToque('lanca', l); navigator.vibrate?.(30); clac(700);
 }
 addEventListener('pointerup', soltaMj); addEventListener('pointercancel', soltaMj); addEventListener('blur', () => soltaMj({ type: 'blur' }));
 
@@ -1452,7 +1456,7 @@ function renderTel() {
     const lim = Math.max(me.pontos, 100);
     agendar(e.pergunta_em - t);
     corpo = `<div class="palco"><p>Tema</p><h2>${esc(sala.pergunta?.tema || '')}</h2><p>${minha != null ? `Compraste ${minha} em rifas. Podes mudar até a pergunta aparecer.` : 'Quanto arriscas?'}</p></div>
-      <div class="botoes-resp">${[0, 100, 200, 300, 500].map((v, i) => `<button class="resp ${minha === v ? 'escolhida' : ''}" data-acao="apostar" data-v="${v}" style="background:${['#BDB8E6', ...OPCORES][i]}" ${v > lim ? 'disabled' : ''} ><span class="letra">${v}</span><span>${v ? 'pontos' : 'não jogo'}</span></button>`).join('')}</div>`;
+      <div class="botoes-resp">${[0, 100, 200, 300, 500].map((v, i) => `<button class="resp ${minha === v ? 'escolhida' : ''}" data-acao="apostar" data-v="${v}" style="--c:${['#BDB8E6', ...OPCORES][i]}" ${v > lim ? 'disabled' : ''} ><span class="letra">${v}</span><span>${v ? 'pontos' : 'não jogo'}</span></button>`).join('')}</div>`;
   } else if (e.formato === 'numero') {
     if (local.escolha != null) corpo = `<div class="palco"><h2>Palpite enviado</h2><div class="grande">${esc(local.escolha)}</div><p>À espera dos outros…</p></div>`;
     else if (t > sala.fecha_em) corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
@@ -1465,7 +1469,7 @@ function renderTel() {
     else if (t > sala.fecha_em) corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
     else corpo = `<div class="palco"><div class="pergunta-tel">${esc(p.texto)}</div><p>Toca pela ordem certa.</p>
       ${local.ordem.length ? '<button class="botao secundario" data-acao="recomecar">Recomeçar</button>' : ''}</div>
-      <div class="botoes-resp" style="grid-template-columns:1fr">${p.opcoes.map((o, i) => { const k = local.ordem.indexOf(i); return `<button class="resp" data-toque="ordem" data-i="${i}" style="background:${OPCORES[i]};min-height:64px" ${k >= 0 ? 'disabled' : ''}><span class="letra">${k >= 0 ? k + 1 : '·'}</span><span>${esc(o)}</span></button>`; }).join('')}</div>`;
+      <div class="botoes-resp" style="grid-template-columns:1fr">${p.opcoes.map((o, i) => { const k = local.ordem.indexOf(i); return `<button class="resp" data-toque="ordem" data-i="${i}" style="--c:${OPCORES[i]};min-height:64px" ${k >= 0 ? 'disabled' : ''}><span class="letra">${k >= 0 ? k + 1 : '·'}</span><span>${esc(o)}</span></button>`; }).join('')}</div>`;
   } else if (TODOS(e.tipo)) {
     const p = sala.pergunta;
     if (e.tipo === 'pau_de_sebo' && !(me.altura > 0)) {
@@ -1515,7 +1519,7 @@ function telResultado(me, e) {
     if (e.queimou) return `<div class="palco">${SARDINHA}<h2>${e.queimou === eu ? 'Queimou-se na tua mão!' : `Queimou-se na mão de ${esc(nomeDe(e.queimou))}!`}</h2><div class="grande" style="color:var(--vermelho)">${e.queimou === eu ? '−300' : ''}</div></div>`;
     if (e.portador === eu && e.acertou && !e.passado_a) {
       return `<div class="palco"><h2>Acertaste! +100</h2><p>A quem atiras a sardinha?</p></div>
-        <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="passar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
+        <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="passar" data-v="${j.id}" style="--c:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
     }
     if (e.passado_a === eu) return `<div class="palco">${SARDINHA}<h2>${esc(nomeDe(e.portador))} atirou-te a sardinha!</h2><p>Prepara-te para responder.</p></div>`;
     return `<div class="palco">${certaTxt}<p>${esc(fraseGalo())}</p></div>`;
@@ -1523,11 +1527,11 @@ function telResultado(me, e) {
   if (e.tipo === 'partida' && e.pregador === eu && !e.pregou) {
     if (!local.modoPartida) {
       return `<div class="palco"><h2>Acertaste primeiro!</h2><p>Que partida queres pregar?</p></div>
-        <div class="botoes-resp" style="grid-template-columns:1fr"><button class="resp" data-acao="modo-partida" data-v="trocar" style="background:var(--azul)">Trocar-lhe os botões de sítio</button>
-        <button class="resp" data-acao="modo-partida" data-v="tapar" style="background:var(--rosa)">Tapar-lhe uma opção</button></div>`;
+        <div class="botoes-resp" style="grid-template-columns:1fr"><button class="resp" data-acao="modo-partida" data-v="trocar" style="--c:var(--azul)">Trocar-lhe os botões de sítio</button>
+        <button class="resp" data-acao="modo-partida" data-v="tapar" style="--c:var(--rosa)">Tapar-lhe uma opção</button></div>`;
     }
     return `<div class="palco"><h2>A quem?</h2><p>${local.modoPartida === 'trocar' ? 'Botões trocados' : 'Uma opção tapada'} na próxima pergunta.</p></div>
-      <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="pregar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
+      <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="pregar" data-v="${j.id}" style="--c:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
   }
   if (e.formato === 'numero') {
     const g = (e.ganhos || {})[eu] || 0;
@@ -1539,7 +1543,7 @@ function telResultado(me, e) {
   }
   if (e.tipo === 'carteirista' && e.ladrao === eu && !e.roubo) {
     return `<div class="palco"><h2>És o carteirista!</h2><p>A quem roubas 200 pontos?</p></div>
-      <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="roubar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}<br>${j.pontos}</button>`).join('')}</div>`;
+      <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="roubar" data-v="${j.id}" style="--c:${esc(j.cor)}">${esc(j.nome)}<br>${j.pontos}</button>`).join('')}</div>`;
   }
   if (e.tipo === 'pau_de_sebo') {
     const d = (e.alturas || {})[eu];
@@ -1574,7 +1578,7 @@ function botoesResp(p, e) {
     const caiu = removidas.includes(i);
     const tapada = partida?.modo === 'tapar' && partida.tapada === i;
     const cor = partida?.modo === 'trocar' ? '#BDB8E6' : OPCORES[i];
-    return `<button class="resp" data-toque="resp" data-i="${i}" style="background:${cor}" ${caiu || tapada ? 'disabled' : ''}>
+    return `<button class="resp" data-toque="resp" data-i="${i}" style="--c:${cor}" ${caiu || tapada ? 'disabled' : ''}>
     <span class="letra">${LETRAS[i]}</span><span>${tapada ? 'tapada' : caiu ? 'caiu' : soLetras ? '' : esc(o)}</span></button>`;
   }).join('')}</div>`;
 }

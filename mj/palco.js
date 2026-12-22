@@ -1,5 +1,5 @@
 // Palco dos minijogos no ecrã principal: escolhe 3D ou versão simples, corre as regras, mostra pontos e fala com os telemóveis.
-import { J, comecar, avanca, toque } from './regras.js?v=25';
+import { J, comecar, avanca, toque } from './regras.js?v=26';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // o: { agora, som, cabDe, diz(id, painel), acabou(resultado), modo: '3d' | '2d', forte, lento() }
@@ -12,8 +12,8 @@ export function criarPalco(o) {
 
   async function preparar() {
     if (cena) return; const cv = document.createElement('canvas');
-    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=25'); cena = m.criar3D(cv, o.forte); }
-    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=25'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
+    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=26'); cena = m.criar3D(cv, o.forte); }
+    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=26'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
     lado.replaceChildren(cv); el.dataset.modo = '3d'; medir();
   }
   let aPreparar = null; const pronto = () => (aPreparar ||= preparar());
@@ -29,7 +29,7 @@ export function criarPalco(o) {
     mostra('.mj-tempo', fase === 'demo' ? 'Exemplo' : esc(h.t), fase === 'demo' ? 'demo' : ''); mostra('.mj-msg', h.msg && fase !== 'demo' ? `<span>${esc(h.msg)}</span>` : '', h.cor || '');
     const pv = $('.mj-pavio'); if (!!h.pavio === pv.hidden) pv.hidden = !h.pavio; if (h.pavio) { pv.style.setProperty('--f', h.pavio.f.toFixed(4)); pv.style.setProperty('--v', h.pavio.verm); pv.classList.toggle('arde', h.pavio.arde); }
   }
-  function fala() { for (const p of J.gente) { const x = J.jogo.fim() ? { m: 'Acabou!', s: 'Vamos ver os pontos…' } : J.jogo.painel(p); const k = JSON.stringify(x); const d = ditos[p.id]; if (d && d.k === k && performance.now() - d.t < 2500) continue; ditos[p.id] = { k, t: performance.now() }; o.diz(p.id, x); } }
+  function fala() { const hv = J.jogo.hud().v; J.gente.forEach((p, i) => { const x = J.jogo.fim() ? { m: 'Acabou!', s: 'Vamos ver os pontos…' } : { ...J.jogo.painel(p), v: hv[i] }; const k = JSON.stringify(x); const d = ditos[p.id]; if (d && d.k === k && performance.now() - d.t < 2500) return; ditos[p.id] = { k, t: performance.now() }; o.diz(p.id, x); }); }
 
   let pedido = 0;
   function quadro(ms) {

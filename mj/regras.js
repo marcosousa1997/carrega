@@ -1,6 +1,6 @@
 // Regras dos sete minijogos. Correm só no ecrã principal; os toques chegam dos telemóveis com a hora a que foram dados.
 // Não desenha nada: a cena 3D (cena3d.js) e a versão simples (cena2d.js) leem daqui o que se passa.
-import { PETISCOS, area, meio, faca } from './petiscos.js?v=25';
+import { PETISCOS, area, meio, faca } from './petiscos.js?v=26';
 
 export const J = { gente: [], demo: false, jogo: null, som: () => {}, relogio: () => Date.now() / 1000 };
 export const JOGOS = {};
@@ -23,9 +23,11 @@ JOGOS.carrinhos = {
   DURA: 40, RX: 400, RY: 290,
   comeca() {
     const n = J.gente.length; const base = n > 4 ? 1.08 : n > 2 ? 0.96 : 0.8; Object.assign(this, { tempo: this.DURA, base, esc: base, R: n > 4 ? 38 : 42, msg: '', msgT: 0, cor: 'bom', choques: [] });
-    J.gente.forEach((p, i) => { const a = Math.PI + (i * 2 * Math.PI) / n; Object.assign(p, { x: Math.cos(a) * this.RX * 0.62 * base, y: Math.sin(a) * this.RY * 0.62 * base, vx: 0, vy: 0, ang: a + Math.PI + 0.7, gira: 1, preme: false, premeT: 0, cai: 0, prot: 0, por: null, porT: 0, saldo: 0, pensa: acaso(0, 0.3), torto: 0 }); });
+    J.gente.forEach((p, i) => { const a = Math.PI + (i * 2 * Math.PI) / n; Object.assign(p, { x: Math.cos(a) * this.RX * 0.62 * base, y: Math.sin(a) * this.RY * 0.62 * base, vx: 0, vy: 0, ang: a + Math.PI + 0.7, gira: 1, preme: false, premeT: 0, cai: 0, prot: 0, por: null, porT: 0, saldo: 0, pensa: acaso(0, 0.3), torto: 0 }); this.refere(p); });
   },
-  evento(p, k, v, at) { if (p.cai > 0) { p.preme = false; return; } if (k === 'segura' && !p.preme) { p.ang -= p.gira * 3.1 * at; p.preme = true; p.premeT = 0; } else if (k === 'larga' && p.preme) { this.larga(p); p.ang += p.gira * 3.1 * at; } },
+  // ângulo, sentido e hora: o telemóvel faz a conta e mostra o carrinho a rodar sem atraso
+  refere(p, at = 0) { p.g = [+(p.ang % (2 * Math.PI)).toFixed(3), p.gira, Math.round((J.relogio() - at) * 1000)]; },
+  evento(p, k, v, at) { if (p.cai > 0) { p.preme = false; return; } if (k === 'segura' && !p.preme) { p.ang -= p.gira * 3.1 * at; p.preme = true; p.premeT = 0; } else if (k === 'larga' && p.preme) { this.larga(p); this.refere(p, at); p.ang += p.gira * 3.1 * at; } },
   larga(p) { if (p.preme) { p.preme = false; p.gira *= -1; } },
   longe(x, y) { return Math.hypot(x / (this.RX * this.esc), y / (this.RY * this.esc)); },
   pensar(p, dt) {
@@ -39,7 +41,7 @@ JOGOS.carrinhos = {
     for (const p of J.gente) {
       if (bot(p)) this.pensar(p, dt); p.prot = Math.max(0, p.prot - dt); p.porT = Math.max(0, p.porT - dt);
       if (p.cai > 0) { p.cai -= dt; p.x += p.vx * dt * 0.4; p.y += p.vy * dt * 0.4; if (p.cai <= 0) this.renasce(p); continue; }
-      if (p.preme) { p.vx += Math.cos(p.ang) * 620 * dt; p.vy += Math.sin(p.ang) * 620 * dt; p.premeT += dt; if (p.premeT > 5) this.larga(p); } else p.ang += p.gira * 3.1 * dt;
+      if (p.preme) { p.vx += Math.cos(p.ang) * 620 * dt; p.vy += Math.sin(p.ang) * 620 * dt; p.premeT += dt; if (p.premeT > 5) { this.larga(p); this.refere(p); } } else p.ang += p.gira * 3.1 * dt;
       const at = Math.exp(-(p.preme ? 1.15 : 2.1) * dt); p.vx *= at; p.vy *= at; p.x += p.vx * dt; p.y += p.vy * dt; if (this.longe(p.x, p.y) > 1) this.cair(p);
     }
     const g = J.gente;
@@ -55,10 +57,10 @@ JOGOS.carrinhos = {
   cair(p) { p.cai = 1.6; p.preme = false; if (p.porT > 0 && p.por) { p.por.saldo += 1; this.diz(`${p.por.nome} atirou ${p.nome} da pista!`, 'bom'); p.por.festa = 1; som(660, 0.16, 'triangle', 0.12, 990); } else { p.saldo -= 1; this.diz(`${p.nome} caiu sem ajuda! −1`, 'mau'); } som(300, 0.5, 'sine', 0.1, 70); },
   renasce(p) {
     let m = -1; for (let k = 0; k < 10; k++) { const a = Math.random() * 6.28; const r = Math.random() * 0.5; const x = Math.cos(a) * this.RX * this.esc * r; const y = Math.sin(a) * this.RY * this.esc * r; const d = Math.min(...J.gente.filter((q) => q !== p && q.cai <= 0).map((q) => Math.hypot(q.x - x, q.y - y)), 999); if (d > m) { m = d; p.x = x; p.y = y; } }
-    Object.assign(p, { cai: 0, vx: 0, vy: 0, prot: 1.4, por: null, porT: 0, preme: false });
+    Object.assign(p, { cai: 0, vx: 0, vy: 0, prot: 1.4, por: null, porT: 0, preme: false }); this.refere(p);
   },
   hud() { return { v: J.gente.map((p) => p.saldo), t: seg(this.tempo), msg: this.msgT > 0 ? this.msg : '', cor: this.cor }; },
-  painel(p) { return p.cai > 0 ? { m: 'Caíste!', s: 'Já voltas à pista.', h: 'mau' } : { b: 'segura', t: 'ACELERA!', s: 'Segura para acelerar, larga para rodar.' }; },
+  painel(p) { return p.cai > 0 ? { m: 'Caíste!', s: 'Já voltas à pista.', h: 'mau' } : { b: 'segura', t: 'ACELERA!', s: 'Segura para acelerar, larga para rodar.', g: p.g }; },
   resultado: () => J.gente.map((p) => ({ id: p.id, v: p.saldo, d: pts(p.saldo) })),
 };
 
@@ -142,7 +144,7 @@ JOGOS.grelha = {
   },
   fim() { return !!this.acabou || this.tempo < -5; },
   hud() { const m = this.pausa > 0 ? this.msg : this.novo > 0 ? (this.nivel === 2 ? 'Mais pratos!' : 'Mais depressa!') : this.erro ? `${this.erro.p.nome}: não eram 5! −1` : ''; return { v: J.gente.map((p) => p.saldo), t: seg(this.tempo), msg: m, cor: this.pausa > 0 ? this.cor : 'mau' }; },
-  painel(p) { return p.preso > 0 ? { b: 'toca', t: 'CALMA…', s: 'Não eram 5. Perdeste 1 ponto.', c: 'quente', off: true } : { b: 'toca', t: 'CINCO!', s: 'Carrega quando houver exatamente 5 iguais.' }; },
+  painel(p) { return p.preso > 0 ? { b: 'toca', t: 'CALMA…', s: 'Não eram 5. Perdeste 1 ponto.', c: 'quente', off: 1 } : { b: 'toca', t: 'CINCO!', s: 'Carrega quando houver exatamente 5 iguais.' }; },
   resultado: () => J.gente.map((p) => ({ id: p.id, v: p.saldo, d: pts(p.saldo) })),
 };
 
@@ -162,7 +164,7 @@ JOGOS.corte = {
   },
   fim() { return this.estado === 'acabou'; },
   hud() { return { v: J.gente.map((p) => virg(p.erro)), t: this.estado === 'cortar' && this.t > 4 ? seg(8 - this.t) : `Corte ${this.ronda} de 3`, msg: this.estado === 'mostrar' && this.t > 0.5 && this.melhor ? `Melhor corte: ${this.melhor.nome}!` : '', cor: 'bom' }; },
-  painel(p) { if (this.estado !== 'cortar') { const e = Math.round(p.esq); return p.corte == null ? { m: 'Não cortaste!', s: 'Conta como se tivesses falhado tudo.', h: 'mau' } : { m: `${e} | ${100 - e}`, s: p === this.melhor ? 'Foi o melhor corte!' : `Falhaste por ${virg(p.falha)}.`, h: p === this.melhor ? 'bom' : '' }; } return p.corte == null ? { b: 'corte', t: 'CORTA!', k: this.k, z0: Math.round(this.z0 * 1000), fz: this.fz, s: `${PETISCOS[this.k].nome}: corta em metades iguais.` } : { m: 'Já cortaste!', s: 'Vamos ver como ficou…' }; },
+  painel(p) { if (this.estado !== 'cortar') { const e = Math.round(p.esq); return p.corte == null ? { m: 'Não cortaste!', s: 'Conta como se tivesses falhado tudo.', h: 'mau' } : { b: 'corte', off: 1, k: this.k, u: +p.corte.toFixed(4), r: `${e} | ${100 - e}`, s: p === this.melhor ? 'Foi o melhor corte!' : `Falhaste por ${virg(p.falha)}.`, h: p === this.melhor ? 'bom' : '' }; } return p.corte == null ? { b: 'corte', t: 'CORTA!', k: this.k, z0: Math.round(this.z0 * 1000), fz: this.fz, s: `${PETISCOS[this.k].nome}: corta em metades iguais.` } : { b: 'corte', off: 1, k: this.k, u: +p.corte.toFixed(4), t: 'FEITO!', s: 'Já cortaste. Vamos ver como ficou…' }; },
   resultado: () => J.gente.map((p) => ({ id: p.id, v: -Math.round(p.erro * 10) / 10, d: `falhou ${virg(p.erro)} ao todo` })),
 };
 
@@ -189,7 +191,7 @@ JOGOS.foguete = {
   },
   fim() { return this.estado === 'acabou'; },
   hud() { return { v: J.gente.map((p) => p.saldo), t: `${this.ronda} de ${this.RONDAS}`, msg: this.estado === 'fim' ? this.msg : '', cor: 'bom', pavio: { f: Math.max(0, this.f), verm: this.VERM, arde: this.estado === 'arde' } }; },
-  painel(p) { if (p.rebentou) return { m: 'PUM! Na mão…', s: 'Zero pontos neste foguete.', h: 'mau' }; if (this.estado === 'fim') return { m: p.ganhou ? `+${p.ganhou}` : 'Cedo demais', s: this.msg, h: p.ganhou ? 'bom' : '' }; return p.largou == null ? { b: 'toca', t: 'ATIRA!', s: 'Aguenta… mas não demais.' } : { m: 'Já foi!', s: 'Agora torce para que alguém se queime.' }; },
+  painel(p) { if (p.rebentou) return { m: 'PUM! Na mão…', s: 'Zero pontos neste foguete.', h: 'mau' }; if (this.estado === 'fim') return { m: p.ganhou ? `+${p.ganhou}` : 'Cedo demais', s: this.msg, h: p.ganhou ? 'bom' : '' }; return p.largou == null ? { b: 'toca', t: 'ATIRA!', s: 'Aguenta… mas não demais.' } : { b: 'toca', off: 1, t: 'JÁ FOI!', e: 'foi', s: 'Agora torce para que alguém se queime.' }; },
   resultado: () => J.gente.map((p) => ({ id: p.id, v: p.saldo, d: pts(p.saldo) })),
 };
 
@@ -222,7 +224,7 @@ JOGOS.fogueira = {
   queima(p, f) { p.vidas -= 1; p.susto = 0.7; som(160, 0.2, 'square', 0.08, 80); if (p.vidas === 0) { p.saiu = f.n; this.diz(`${p.nome} foi ao lume!`, 'mau'); somMau(); } },
   fim() { return this.acabou; },
   hud() { return { v: J.gente.map((p) => (p.vidas > 0 ? '●'.repeat(p.vidas) : '×')), t: `×${virg(this.v / 370)}`, msg: this.msgT > 0 ? this.msg : this.chamas.some((f) => f.tipo === 'alta' && f.x > 300) ? 'Chama alta: salta mesmo a meio!' : '', cor: this.msgT > 0 ? this.cor : 'aviso' }; },
-  painel(p) { return p.vidas > 0 ? { b: 'toca', t: 'SALTA!', s: p.vidas === 2 ? 'Salta quando a chama chegar aos pés.' : 'Cuidado! Mais uma e estás fora.' } : { b: 'toca', t: 'SOPRA!', c: 'quente', s: 'Estás fora. Sopra para acelerar a chama dos outros!' }; },
+  painel(p) { return p.vidas > 0 ? { b: 'toca', t: 'SALTA!', s: p.vidas === 2 ? 'Salta quando a chama chegar aos pés.' : 'Cuidado! Mais uma e estás fora.' } : { b: 'toca', t: 'SOPRA!', c: 'quente', e: 'fora', s: 'Estás fora. Sopra para acelerar a chama dos outros!' }; },
   resultado: () => J.gente.map((p) => ({ id: p.id, v: p.vidas > 0 ? 1000 : p.saiu, d: `${p.feitos} ${p.feitos === 1 ? 'chama' : 'chamas'}` })),
 };
 
@@ -257,7 +259,7 @@ JOGOS.malha = {
   },
   fim() { return this.estado === 'acabou'; },
   hud() { return { v: J.gente.map((p) => { const m = this.melhorDe(p); return m < 90 ? virg(m, 2) : '—'; }), t: this.estado === 'lancar' ? seg(this.tempo) : `Malha ${this.ronda} de 3`, msg: this.msgT > 0 ? this.msg : '', cor: 'bom' }; },
-  painel(p) { return this.estado === 'lancar' && !p.lancou ? { b: 'pista', s: `Malha ${this.ronda} de 3. Puxa para trás e larga.` } : { m: 'Lançada!', s: 'Olha para a TV.' }; },
+  painel(p) { return this.estado === 'lancar' && !p.lancou ? { b: 'pista', s: `Malha ${this.ronda} de 3. Puxa para trás e larga.` } : { b: 'pista', off: 1, e: 'foi', s: 'Lançada! Olha para a TV.' }; },
   resultado() { return J.gente.map((p) => { const m = this.melhorDe(p); return { id: p.id, v: m < 90 ? -Math.round(m * 1000) / 1000 : -99, b: p.bonus, d: m < 90 ? `a ${virg(m, 2)} m do pino` : 'fora do terreiro' }; }); },
 };
 

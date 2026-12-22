@@ -39,6 +39,7 @@ Todas as imagens estão em `img/` (WebP): 11 poses do Galo, 8 cabeçudos (cara e
 
 - A TV corre o jogo (`mj/regras.js`) e desenha-o em 3D com three.js (`mj/cena3d.js`). Se o ecrã for lento, baixa primeiro a qualidade e depois passa sozinho à versão simples (`mj/cena2d.js`). No lobby há um botão para ligar ou desligar o 3D.
 - `?3d` no endereço obriga a ficar em 3D.
+- No telemóvel cada minijogo tem o seu comando (`mj/comando.js`): pedal, manípulo, botão, faca, foguete, fisga. As peças foram modeladas em 3D e estão em `img/` já como imagens, uma por cor. Durante a explicação dá para experimentar sem contar.
 - Cada telemóvel fala com a TV por um canal de mensagens em direto (Supabase Realtime Broadcast). Se esse canal falhar, os toques seguem pela base de dados.
 
 ## Técnica
