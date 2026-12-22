@@ -1,6 +1,6 @@
 // Comandos dos minijogos no telemóvel: uma peça própria para cada jogo, sempre com o mesmo esqueleto (mostrador, cena, comando, dica).
 // Tudo o que mexe aqui é imediato e só do telemóvel; quem manda no jogo é a TV.
-import { desenhaPetisco, faca, meio } from './petiscos.js?v=26';
+import { desenhaPetisco, faca, meio } from './petiscos.js?v=27';
 
 const GIRO = 3.1; // voltas do carrinho, igual a regras.js
 const IMG = {}; const img = (n) => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `img/${n}.webp`; } return IMG[n]; };
@@ -11,7 +11,7 @@ const POSES = ['c', 'd', 'b', 'e', 't'];
 export const dedo = { t: -9999, preme: false, dir: 'c', dirT: 0, puxa: null, lanca: null, max: 150 };
 let carro = null; let ultimoG = ''; let chaoX = 0; let chaoY = 0; let antes = 0; let vivo = false; let ler = () => null;
 
-export function preparar(cab) { for (const n of [`botao-${cab}`, `manipulo-${cab}`, `carro-${cab}`, `disco-${cab}`, 'botao-amarelo', 'botao-vermelho', 'pedal', 'foguete3d', 'tabua', 'faca3d', 'balcao']) img(n); }
+export function preparar(cab) { for (const n of [`botao-${cab}`, `manipulo-${cab}`, `carro-${cab}`, `disco-${cab}`, `cab-${cab}-feliz`, `cab-${cab}-triste`, 'botao-amarelo', 'botao-vermelho', 'pedal', 'foguete3d', 'tabua', 'faca3d', 'balcao']) img(n); }
 
 const CENA = {
   carrinhos: (p, c) => `<div class="cmd-cena cmd-chao" id="cmd-chao"><div class="cmd-carro" id="cmd-carro"><i></i><img src="img/carro-${c}.webp" alt=""></div><img class="cmd-cara" src="img/cab-${c}-cara.webp" alt=""></div>`,

@@ -33,13 +33,14 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 
 ## Ilustrações
 
-Todas as imagens estão em `img/` (WebP): 11 poses do Galo, 8 cabeçudos (cara e corpo inteiro), 15 emblemas das rondas, 5 cenários, petiscos e objetos das barracas, prémios da quermesse, logótipo e ícones.
+Todas as imagens estão em `img/` (WebP): 11 poses do Galo e 8 cabeçudos em 3D (cara, corpo inteiro, feliz e triste), 15 emblemas das rondas, 5 cenários, petiscos e objetos das barracas, prémios da quermesse, logótipo e ícones.
 
 ## Minijogos em 3D
 
 - A TV corre o jogo (`mj/regras.js`) e desenha-o em 3D com three.js (`mj/cena3d.js`). Se o ecrã for lento, baixa primeiro a qualidade e depois passa sozinho à versão simples (`mj/cena2d.js`). No lobby há um botão para ligar ou desligar o 3D.
 - `?3d` no endereço obriga a ficar em 3D.
 - No telemóvel cada minijogo tem o seu comando (`mj/comando.js`): pedal, manípulo, botão, faca, foguete, fisga. As peças foram modeladas em 3D e estão em `img/` já como imagens, uma por cor. Durante a explicação dá para experimentar sem contar.
+- As personagens foram modeladas em Blender por código e têm duas formas: imagens (`img/cab-*.webp`, `img/galo-*.webp`) para a TV e os telemóveis, e bonecos articulados leves (`mj/pers/`, cerca de 10 mil triângulos cada) que `mj/personagens.js` anima nos minijogos.
 - Cada telemóvel fala com a TV por um canal de mensagens em direto (Supabase Realtime Broadcast). Se esse canal falhar, os toques seguem pela base de dados.
 
 ## Técnica

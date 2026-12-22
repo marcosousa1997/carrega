@@ -522,9 +522,7 @@ img.sard { width: 120px; }
 .resp .letra { font-size: 28px; }
 .obj-tel { height: min(130px, 17dvh); width: auto; max-width: 70%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .35)); }
 .reacao { position: relative; line-height: 0; }
-.reacao.triste .cab-corpo { filter: saturate(.55) brightness(.85) drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); transform: rotate(-7deg); }
-.lagrima { position: absolute; left: 36%; top: 36%; width: 9px; height: 13px; background: #8CC4FF; border: 2px solid var(--noite); border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%; }
-.lagrima.l2 { left: 58%; }
+.reacao.triste .cab-corpo { transform: rotate(-4deg); }
 .comando { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; width: 100%; }
 .em-pausa { margin: 0; text-align: center; font-weight: 600; color: var(--amarelo); }
 .rodape-tel { min-height: 36px; }
@@ -541,10 +539,7 @@ img.sard { width: 120px; }
   .reacao.feliz .cab-corpo { animation: pula .62s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
   @keyframes pula { from { transform: scale(1.05, .94); } to { transform: translateY(-16px) scale(.97, 1.04) rotate(3deg); } }
   .reacao.triste .cab-corpo { animation: triste 2.4s ease-in-out infinite; }
-  @keyframes triste { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(-3deg) translateY(3px); } }
-  .lagrima { animation: lagrima 1.5s ease-in infinite; }
-  .lagrima.l2 { animation-delay: .7s; }
-  @keyframes lagrima { 0% { opacity: 0; transform: translateY(0) scale(.5); } 20% { opacity: 1; transform: translateY(2px) scale(1); } 100% { opacity: 0; transform: translateY(58px); } }
+  @keyframes triste { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(1deg) translateY(3px); } }
 }
 @media (max-height: 640px) { .tel .palco h2 { font-size: 26px; } .tel .pergunta-tel { font-size: 20px; } .resp { min-height: 74px; font-size: 18px; } }
 .botoes-resp:has(> :nth-child(5)) .resp { min-height: 60px; }

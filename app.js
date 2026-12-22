@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=26';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=27';
 
-const VERSAO = 26;
+const VERSAO = 27;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -94,9 +94,10 @@ function bandeiras() {
 const CABS = { '#6FA8FF': 'azul', '#FF9F4A': 'laranja', '#5ED39A': 'verde', '#FF7EB6': 'rosa', '#B79CFF': 'lilas', '#FFD45A': 'amarelo', '#4FD1D9': 'turquesa', '#FF6B5E': 'vermelho' };
 const cabDe = (cor) => CABS[String(cor || '').toUpperCase()];
 const medida = (v) => (typeof v === 'number' ? v + 'px' : v);
-function figura(cor, alt = 64, cls = '') {
+// pose: '' (normal), 'feliz' ou 'triste'
+function figura(cor, alt = 64, cls = '', pose = '') {
   const n = cabDe(cor);
-  return n ? `<img class="cab-corpo ${cls}" src="img/cab-${n}.webp" alt="" draggable="false" style="height:${medida(alt)}">` : avatar(cor, alt);
+  return n ? `<img class="cab-corpo ${cls}" src="img/cab-${n}${pose ? '-' + pose : ''}.webp" alt="" draggable="false" style="height:${medida(alt)}">` : avatar(cor, alt);
 }
 // Emblemas das rondas (os que ainda não existem não aparecem)
 const EMBLEMAS = new Set(Object.keys(TIPOS));
@@ -1021,7 +1022,7 @@ function tvFim() {
   const etapa = etapaFim(); const c = cenaFim(etapa); const d = visto(); const T = temposFim();
   const marca = (j) => (final ? (j.altura > 0 ? Math.round(j.altura) + ' m no mastro' : 'caiu do mastro') : j.pontos + ' pontos');
   const lugar = (i) => ord[i] ? `<div class="lugar-p p${i} ${d >= T[i] ? 'revelado' : ''}" data-lugar="${i}">
-      <div class="fig-p">${figura(ord[i].cor, '100%')}<img class="premio-p" src="img/premio-${PREMIO_IMG[i]}.webp" alt="${PREMIOS[i]}" draggable="false"></div>
+      <div class="fig-p">${figura(ord[i].cor, '100%', '', 'feliz')}<img class="premio-p" src="img/premio-${PREMIO_IMG[i]}.webp" alt="${PREMIOS[i]}" draggable="false"></div>
       <div class="placa"><b>${i + 1}.º</b><span class="nome">${esc(ord[i].nome)}</span><small>${marca(ord[i])}</small></div></div>` : '';
   app.innerHTML = `<div class="tv">
     <div class="fim-tv" data-etapa="${etapa}"><div class="raios" aria-hidden="true"></div>
@@ -1227,6 +1228,8 @@ function abrirPalco() {
   }).catch((e) => { console.warn(e); aAbrirPalco = null; });
   return aAbrirPalco;
 }
+let quentes = '';
+function aquecePalco() { const l = jogadores.map((j) => j.cor); const k = l.join(); if (palco && l.length && k !== quentes && quer3D()) { quentes = k; palco.aquece(l); } }
 const nomeCanal = (id) => `carrega-mj-${code}-${id}`;
 function canaisDaTV() {
   if (modo !== 'tv' || !souHost()) return;
@@ -1405,8 +1408,7 @@ function painelJogadores() {
 }
 // O teu cabeçudo reage ao resultado
 function reacao(me, humor) {
-  const lagrimas = humor === 'triste' ? '<i class="lagrima"></i><i class="lagrima l2"></i>' : '';
-  return `<div class="reacao ${humor}">${figura(me.cor, 'var(--fig-tel)')}${lagrimas}</div>`;
+  return `<div class="reacao ${humor}">${figura(me.cor, 'var(--fig-tel)', '', humor === 'normal' ? '' : humor)}</div>`;
 }
 
 function renderTel() {
@@ -1862,7 +1864,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); } else telMjTick(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else telMjTick(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
   darSinal(true);
   if (modo === 'tv') setTimeout(() => abrirPalco()?.then((p) => p?.preparar()), 2500);
   setInterval(() => { darSinal(); canaisDaTV(); }, 1000);

@@ -1,5 +1,5 @@
 // Palco dos minijogos no ecrã principal: escolhe 3D ou versão simples, corre as regras, mostra pontos e fala com os telemóveis.
-import { J, comecar, avanca, toque } from './regras.js?v=26';
+import { J, comecar, avanca, toque } from './regras.js?v=27';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // o: { agora, som, cabDe, diz(id, painel), acabou(resultado), modo: '3d' | '2d', forte, lento() }
@@ -12,8 +12,8 @@ export function criarPalco(o) {
 
   async function preparar() {
     if (cena) return; const cv = document.createElement('canvas');
-    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=26'); cena = m.criar3D(cv, o.forte); }
-    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=26'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
+    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=27'); cena = m.criar3D(cv, o.forte); }
+    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=27'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
     lado.replaceChildren(cv); el.dataset.modo = '3d'; medir();
   }
   let aPreparar = null; const pronto = () => (aPreparar ||= preparar());
@@ -35,8 +35,8 @@ export function criarPalco(o) {
   function quadro(ms) {
     if (!vivo) return; pedido = requestAnimationFrame(quadro); const real = Math.min(1, (ms - antes) / 1000 || 0); antes = ms; if (!cena) return;
     if (cena.morto) { passaA2D(); return; }
-    // ecrã lento? primeiro baixa a qualidade, depois passa à versão simples
-    if (cena.modo === '3d' && real < 0.9) { quadros.push(real); if (quadros.length >= 45) { quadros.sort((a, b) => a - b); const m = quadros[22]; quadros = []; ritmo = Math.round(1 / m); if (m > 0.036 && !o.fixo) { if (!cena.menos() && m > 0.055) { passaA2D(); return; } } } }
+    // ecrã lento? primeiro baixa a qualidade (bonecos de cartão em vez dos articulados), depois passa à versão simples
+    if (cena.modo === '3d' && real < 0.9) { quadros.push(real); if (quadros.length >= 45) { quadros.sort((a, b) => a - b); const m = quadros[22]; quadros = []; ritmo = Math.round(1 / m); if (m > 0.036 && !o.fixo) { if (cena.menos()) { if (cena.nivel === 0) cena.abre(mj); } else if (m > 0.055) { passaA2D(); return; } } } }
     if (fase === 'jogo' || fase === 'demo') { avanca(real); if (J.jogo.fim()) { if (fase === 'demo') { comecar(mj, J.gente, true); cena.abre(mj); } else { fase = 'fim'; pintaHud(); fala(); const r = J.jogo.resultado().map((x) => { const p = J.gente.find((q) => q.id === x.id); return p.fora ? { id: x.id, d: 'foi à bifana' } : { ...x, v: Number.isFinite(x.v) ? x.v : 0 }; }); setTimeout(() => o.acabou(r), 700); } } }
     if (jaT > 0) { jaT -= real; if (jaT <= 0) mostra('.mj-ja', ''); } pintaHud(); if (fase === 'jogo') fala();
     try { cena.quadro(mj, (ms - t0) / 1000, Math.min(0.05, real)); } catch (e) { console.warn(e); if (cena.modo === '3d') passaA2D(); }
@@ -46,6 +46,8 @@ export function criarPalco(o) {
   return {
     get modo() { return modo; }, get fase() { return fase; }, get ritmo() { return ritmo; }, get nivel() { return cena?.nivel; }, get mj() { return mj; }, get cena() { return cena; },
     preparar: pronto,
+    // na sala de espera: vai buscando os bonecos de quem entrou
+    aquece(cores) { pronto().then(() => cena?.aquece?.(cores)); },
     // Apresentação: o jogo corre sozinho por trás da regra
     async demo(id, gente, texto) { mj = id; fase = 'demo'; hud = {}; ditos = {}; comecar(id, gente, true); mostra('.mj-intro', `<div class="mj-cartaz"><span class="rotulo">Barraca da feira</span><h2>${esc(texto.nome)}</h2><p>${esc(texto.regra)}</p><p class="gesto">${esc(texto.gesto)}</p></div><div class="mj-num" id="mj-conta"></div>`); await pronto(); if (mj !== id || fase !== 'demo') return; demo(true); cena.abre(id); liga(); },
     async jogar(id, gente) { mj = id; fase = 'jogo'; hud = {}; ditos = {}; mostra('.mj-intro', ''); comecar(id, gente, false); await pronto(); if (mj !== id || fase !== 'jogo') return; comecar(id, gente, false); demo(false); cena.abre(id); liga(); mostra('.mj-ja', '<b>Já!</b>'); jaT = 0.9; },
