@@ -8,6 +8,8 @@ Concurso de festa para jogar em casa: a TV mostra as perguntas e cada telemóvel
 2. Cada jogador lê o QR (ou escreve o código) no telemóvel, põe o nome, escolhe a cor e o som da campainha.
 3. Quem entra primeiro fica com o **comando do jogo** no telemóvel: escolhe a duração, se quer minijogos, começa, avança e faz pausa. Pode passar o comando a outra pessoa. A TV tem os mesmos botões, para quem tiver rato.
 
+Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «foi à bifana»: o jogo deixa de esperar por essa pessoa, a sardinha não lhe calha e o comando passa a outra. Ao voltar a abrir a página, no mesmo telemóvel e navegador, retoma tudo. Quem tem o comando pode tirar alguém da sala em **Jogadores**. Na TV a sala abre sozinha ao fim de 5 segundos.
+
 ## Rondas
 
 - No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.

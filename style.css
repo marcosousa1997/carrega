@@ -657,9 +657,6 @@ img.sard { width: 120px; }
 .painel-chefe .fila button { background: var(--noite); border: 2px solid transparent; border-radius: 12px; min-height: 44px; font-weight: 600; font-size: 15px; }
 .painel-chefe .fila button.ativa { border-color: var(--amarelo); color: var(--amarelo); }
 .ligacao { background: none; color: var(--suave); text-decoration: underline; text-underline-offset: 3px; min-height: 36px; font-size: 15px; }
-.lista-chefe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.lista-chefe button { display: flex; align-items: center; gap: 10px; background: var(--noite); border-radius: 14px; padding: 8px 10px; font-weight: 600; min-width: 0; }
-.lista-chefe p { grid-column: 1 / -1; margin: 0; text-align: center; color: var(--suave); }
 @media (prefers-reduced-motion: no-preference) {
   .reacao.feliz .cab-corpo { animation: pula .62s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
   @keyframes pula { from { transform: scale(1.05, .94); } to { transform: translateY(-16px) scale(.97, 1.04) rotate(3deg); } }
@@ -705,3 +702,24 @@ img.sard { width: 120px; }
 @media (min-aspect-ratio: 1/1) { .inicio .auto { grid-column: 1 / -1; text-align: center; display: block; } }
 .aviso-som { position: absolute; top: calc(1.5 * var(--u)); right: calc(2.6 * var(--u)); color: var(--amarelo); z-index: 3; }
 .aviso-som[hidden] { display: none; }
+
+/* ================= Quem saiu: foi buscar uma bifana ================= */
+.jog.fora { background: rgba(38, 34, 88, .6); }
+.jog.fora .av, .mastro.fora .cab-corpo, .vaga.fora .cab-corpo { filter: grayscale(.9) brightness(.7); }
+.jog.fora .nome, .jog.fora .pts { opacity: .55; }
+.jog.fora .marca { color: var(--suave); white-space: nowrap; }
+.bifana-fora { height: calc(3.6 * var(--u)); width: auto; flex: none; }
+.jogadores.muitos .bifana-fora { position: absolute; left: calc(1.6 * var(--u)); bottom: calc(.25 * var(--u)); height: calc(2.3 * var(--u)); }
+.jogadores.muitos .fora .marca { display: none; }
+.jogadores.muitos .marca { font-size: calc(.85 * var(--u)); letter-spacing: 0; }
+.vaga { position: relative; }
+.vaga.fora .cab-corpo { animation: none !important; opacity: .55; }
+.vaga.fora .nome { color: var(--suave); }
+.vaga .bifana-fora { position: absolute; bottom: calc(2 * var(--u)); left: 50%; margin-left: calc(-2.6 * var(--u)); height: calc(4 * var(--u)); }
+.linha-chefe { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.linha-chefe .nome { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linha-chefe .nome small { display: block; font-weight: 400; color: var(--suave); font-size: 13px; }
+.linha-chefe.fora .av { filter: grayscale(.9) brightness(.7); }
+.linha-chefe button { background: var(--noite); border-radius: 12px; min-height: 44px; padding: 0 12px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+.linha-chefe button.perigo { background: var(--vermelho); color: var(--noite); }
+.painel-chefe > p { margin: 0; text-align: center; color: var(--suave); }

@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
 
-const VERSAO = 23;
+const VERSAO = 24;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -196,7 +196,7 @@ async function recarregar(forcar = false) {
 }
 
 const CAMPOS_SALA = ['fase', 'duracao', 'plano', 'ronda', 'pergunta_n', 'seq', 'pergunta', 'abre_em', 'fecha_em', 'estado', 'minijogos', 'distancia', 'chefe', 'pausa'];
-const CAMPOS_JOG = ['id', 'nome', 'cor', 'pontos', 'altura', 'som'];
+const CAMPOS_JOG = ['id', 'nome', 'cor', 'pontos', 'altura', 'som', 'ausente'];
 const assinatura = () => JSON.stringify([sala && CAMPOS_SALA.map((k) => sala[k] ?? null), jogadores.map((j) => CAMPOS_JOG.map((k) => j[k] ?? null))]);
 
 function subscrever() {
@@ -208,6 +208,19 @@ function subscrever() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'cr_jogadores', filter: `sala=eq.${code}` }, () => recarregarJogadores())
     .subscribe((estado) => { if (estado === 'SUBSCRIBED') recarregar(); });
 }
+
+// Sinal de vida: o telemóvel dá sinal enquanto está à vista e a TV vê quem deixou de dar (20 s = "foi buscar uma bifana")
+let ultimoSinal = 0;
+function darSinal(ja = false) {
+  if (document.visibilityState !== 'visible' || !sala) return;
+  const cada = modo === 'tv' ? 5000 : 6000;
+  if (!ja && Date.now() - ultimoSinal < cada) return;
+  if (modo === 'jogador') { const me = eus(); if (!me || !('ausente' in me)) return; ultimoSinal = Date.now(); sb.rpc('cr_presente', { p_code: code }).then(() => {}, () => {}); }
+  else if (modo === 'tv' && souHost() && jogadores.some((j) => 'ausente' in j) && sala.fase !== 'fim') { ultimoSinal = Date.now(); sb.rpc('cr_ausencias', { p_code: code }).then(() => {}, () => {}); }
+}
+const presentes = () => jogadores.filter((j) => !j.ausente);
+// Quem se pode escolher como alvo: os que estão cá (ou todos, se não houver mais ninguém)
+const alvos = () => { const o = jogadores.filter((j) => j.id !== eu); const p = o.filter((j) => !j.ausente); return p.length ? p : o; };
 
 async function recarregarJogadores() {
   const { data } = await sb.from('cr_jogadores').select('*').eq('sala', code).order('entrou_em');
@@ -237,7 +250,7 @@ function bip(freq = 660, dur = 0.08) {
 let travao = null;
 async function manterAceso() { try { travao = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && code) { manterAceso(); sincronizar(); recarregar(true); }
+  if (document.visibilityState === 'visible' && code) { manterAceso(); darSinal(true); sincronizar(); recarregar(true); }
 });
 
 // ---------- Sons das campainhas, voz do Galo e música do arraial ----------
@@ -663,14 +676,15 @@ function contarAuto() {
 }
 
 // ---------- TV ----------
+const BIFANA_FORA = '<img class="bifana-fora" src="img/bifana.webp" alt="" draggable="false">';
 function jogadoresTV(destaque) {
   if (!jogadores.length) return '';
   const ord = ordenar(jogadores);
   const haPontos = ord.some((j) => pontosDe(j) !== pontosDe(ord[0]));
   return `<div class="jogadores ${ord.length > 5 ? 'muitos' : ''}">${ord.map((j) => `
-    <div class="jog ${j.id === destaque ? 'destaque' : ''} ${haPontos && lugarDe(j) === 1 ? 'lider' : ''}" data-jid="j-${j.id}">${avatar(j.cor, 'var(--av)')}
+    <div class="jog ${j.ausente ? 'fora' : ''} ${j.id === destaque ? 'destaque' : ''} ${haPontos && lugarDe(j) === 1 ? 'lider' : ''}" data-jid="j-${j.id}">${avatar(j.cor, 'var(--av)')}
       <div class="info"><span class="nome">${esc(j.nome)}</span><span class="pts" data-pts="${j.id}">${pontosDe(j)}</span>
-      ${j.id === destaque ? '<span class="marca">A RESPONDER</span>' : ''}</div>${haPontos ? `<span class="lugar-n">${lugarDe(j)}.º</span>` : ''}</div>`).join('')}</div>`;
+      ${j.ausente ? '<span class="marca">FOI À BIFANA</span>' : j.id === destaque ? '<span class="marca">A RESPONDER</span>' : ''}</div>${j.ausente ? BIFANA_FORA : ''}${haPontos ? `<span class="lugar-n">${lugarDe(j)}.º</span>` : ''}</div>`).join('')}</div>`;
 }
 
 // Barra de cima: ronda à esquerda; avançar (para quem tem rato) e código à direita
@@ -687,6 +701,7 @@ function porEscolher(e = sala?.estado || {}) {
 function pausaTV() {
   if (!sala.pausa || sala.fase !== 'resultado' || porEscolher() || rodaAGirar()) return '';
   const quem = jogadores.find((j) => j.id === sala.chefe)?.nome;
+  if (jogadores.length && !presentes().length) return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Foram todos à bifana!</h2><p>O jogo espera. Voltem a abrir a página no telemóvel.</p></div>`;
   return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Pausa para a bifana</h2>
     <p>${quem ? `Continuamos quando ${esc(quem)} carregar em Continuar.` : 'Continuamos já a seguir.'}</p></div>`;
 }
@@ -709,7 +724,8 @@ function tvLobby() {
   const livres = CORES.filter((c) => !jogadores.some((j) => String(j.cor).toUpperCase() === c)).slice(0, Math.max(0, 8 - jogadores.length));
   const chefe = jogadores.find((j) => j.id === sala.chefe);
   const n = jogadores.length;
-  const frase = !n ? 'Bem-vindos ao arraial! Entrem com o telemóvel.' : n === 1 ? `${jogadores[0].nome} já cá está. Quem vem a seguir?`
+  const fugidos = jogadores.filter((j) => j.ausente);
+  const frase = fugidos.length === 1 ? `${fugidos[0].nome} foi buscar uma bifana. Já volta!` : fugidos.length ? `${fugidos.length} foram buscar bifanas. Esperamos?` : !n ? 'Bem-vindos ao arraial! Entrem com o telemóvel.' : n === 1 ? `${jogadores[0].nome} já cá está. Quem vem a seguir?`
     : n >= 8 ? 'Casa cheia! Bora começar.' : boca([`Já cá estão ${n}. Quem falta chegar?`, `${n} no arraial! Ainda cabem mais ${8 - n}.`, `Somos ${n}. Chamem a vizinha!`], n);
   app.innerHTML = `<div class="tv">
     <span class="pilula aviso-som" id="aviso-som" hidden>Sem som: carrega em OK no comando da TV</span>
@@ -721,7 +737,7 @@ function tvLobby() {
       </div>
       <div class="lobby-dir">
         <div class="galo">${galo()}<div class="balao">${esc(frase)}</div></div>
-        <div class="desfile">${jogadores.map((j, i) => `<div class="vaga cheia" data-jid="l-${j.id}" style="--i:${i}">${figura(j.cor, 'var(--fig)')}<span class="nome">${esc(j.nome)}</span></div>`).join('')}${livres.map((c, i) => `<div class="vaga" style="--i:${i + n}">${figura(c, 'var(--fig)', 'sombra')}</div>`).join('')}</div>
+        <div class="desfile">${jogadores.map((j, i) => `<div class="vaga cheia ${j.ausente ? 'fora' : ''}" data-jid="l-${j.id}" style="--i:${i}">${figura(j.cor, 'var(--fig)')}${j.ausente ? BIFANA_FORA : ''}<span class="nome">${esc(j.nome)}</span></div>`).join('')}${livres.map((c, i) => `<div class="vaga" style="--i:${i + n}">${figura(c, 'var(--fig)', 'sombra')}</div>`).join('')}</div>
         <div class="definicoes">
           <span class="rotulo">Duração</span>
           <div class="duracoes">${[['curta', 'Curta · 5 rondas'], ['normal', 'Normal · 8'], ['longa', 'Longa · 11']].map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}</div>
@@ -817,6 +833,7 @@ function fraseGalo() {
   if (sala.fase === 'pergunta') {
     if (t < sala.abre_em) return e.intro ? TIPOS[e.tipo]?.regra : 'Atenção…';
     if (e.tipo === 'falta_de_luz') return 'Faltou a luz! Ouçam com atenção…';
+    if (e.tipo === 'sardinha' && e.fugiu) return `${nomeDe(e.fugiu)} fugiu e a sardinha saltou para ${nomeDe(e.portador)}!`;
     if (e.tipo === 'sardinha') return `A sardinha está a escaldar na mão de ${nomeDe(e.portador)}. Responde depressa!`;
     if (e.tipo === 'rifa' && t < e.pergunta_em) return 'Comprem as vossas rifas! Quem arrisca mais?';
     if (e.tipo === 'a_olho') return boca(['A olho, como a minha avó media o arroz.', 'Atirem um número. O mais perto leva a taça.', 'Ninguém sabe ao certo. Arrisquem!']);
@@ -871,9 +888,9 @@ function mastros(destaque) {
   return `<div class="mastros">${jogadores.map((j) => {
     const h = Math.max(0, Number(j.altura ?? 0));
     const d = (sala.estado?.alturas || {})[j.id];
-    return `<div class="mastro ${h <= 0 ? 'caiu' : ''} ${j.id === destaque ? 'destaque' : ''}">
+    return `<div class="mastro ${j.ausente ? 'fora' : ''} ${h <= 0 ? 'caiu' : ''} ${j.id === destaque ? 'destaque' : ''}">
       <div class="pau"><div class="quem" data-jid="m-${j.id}" style="bottom:calc((100% - var(--fig)) * ${(h / max).toFixed(3)})">${figura(j.cor, 'var(--fig)')}</div></div>
-      <div class="nome">${esc(j.nome)}</div><div class="suave">${h <= 0 ? 'caiu' : Math.round(h) + ' m'}${sala.fase === 'resultado' && d != null ? ` <span style="color:${d > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</div></div>`;
+      <div class="nome">${esc(j.nome)}</div><div class="suave">${j.ausente && h > 0 ? 'foi à bifana · ' : ''}${h <= 0 ? 'caiu' : Math.round(h) + ' m'}${sala.fase === 'resultado' && d != null ? ` <span style="color:${d > 0 ? 'var(--verde)' : 'var(--vermelho)'}">${d > 0 ? '+' : ''}${d}</span>` : ''}</div></div>`;
   }).join('')}</div>`;
 }
 
@@ -1159,7 +1176,7 @@ function tvConduzir() {
       if (e.respondente) { if (t > e.resposta_ate) chamar('cr_tempo_resposta'); }
       else if (e.janela_ate && t >= e.janela_ate) chamar('cr_decidir');
       else if (t > sala.fecha_em) chamar('cr_fechar');
-      else if (jogadores.length && (e.bloqueados || []).length >= jogadores.length) chamar('cr_fechar');
+      else if (jogadores.length && (e.bloqueados || []).length && jogadores.every((j) => j.ausente || (e.bloqueados || []).includes(j.id))) chamar('cr_fechar');
     } else {
       const rem = (e.removidas || []).length;
       if (e.tipo === 'desfolhada' && rem < 2 && t >= sala.abre_em + 4000 * (rem + 1)) chamar('cr_desfolhar');
@@ -1416,12 +1433,14 @@ function rodapeTel() {
   const emJogo = sala.fase === 'pergunta' || sala.fase === 'minijogo';
   const pausar = souChefe() && temComando() && emJogo
     ? `<button class="pausar ${sala.pausa ? 'ligada' : ''}" data-acao="pausa" data-v="${sala.pausa ? 0 : 1}">${sala.pausa ? 'Pausa marcada' : 'Pausar a seguir'}</button>` : '';
-  return `<div class="rodape-tel"><span class="ponto"></span><span>Sala ${esc(code)}${pausar ? '' : ' · relógio acertado'}</span>${pausar}</div>`;
+  const gente = souChefe() && temComando() && sala.fase === 'resultado' && !porEscolher() ? '<button class="pausar" data-acao="ver-jogadores">Jogadores</button>' : '';
+  return `<div class="rodape-tel"><span class="ponto"></span><span>Sala ${esc(code)}${pausar || gente ? '' : ' · relógio acertado'}</span>${pausar}${gente}</div>`;
 }
 
 // Quem tem o comando avança e faz pausa a partir do telemóvel
 function comandoTel() {
   if (!sala || !temComando()) return '';
+  if (local.verJogadores && souChefe() && sala.fase === 'resultado') return painelJogadores();
   if (sala.fase === 'resultado' && !porEscolher() && !rodaAGirar()) {
     if (souChefe()) return sala.pausa
       ? '<div class="comando"><button class="botao" data-acao="seguinte">Continuar o jogo</button></div>'
@@ -1433,17 +1452,21 @@ function comandoTel() {
 }
 function painelChefe() {
   const op = (acao, v, txt, ativa) => `<button data-acao="${acao}" data-v="${v}" class="${ativa ? 'ativa' : ''}">${txt}</button>`;
-  if (local.passarComando) {
-    const outros = jogadores.filter((j) => j.id !== eu);
-    return `<div class="painel-chefe"><span class="rotulo">Quem fica com o comando?</span>
-      <div class="lista-chefe">${outros.map((j) => `<button data-acao="dar-comando" data-v="${j.id}">${avatar(j.cor, 40)}<span>${esc(j.nome)}</span></button>`).join('') || '<p>Ainda não entrou mais ninguém.</p>'}</div>
-      <button class="ligacao" data-acao="passar-comando">Voltar</button></div>`;
-  }
+  if (local.verJogadores) return painelJogadores();
   return `<div class="painel-chefe"><span class="rotulo">Tens o comando do jogo</span>
     <div class="fila">${[['curta', 'Curta'], ['normal', 'Normal'], ['longa', 'Longa']].map(([k, t]) => op('duracao', k, t, sala.duracao === k)).join('')}</div>
     <div class="fila">${op('minijogos', sala.minijogos === false ? '1' : '0', 'Minijogos', sala.minijogos !== false)}${op('distancia', '', 'À distância', sala.distancia)}</div>
     <button class="botao" data-acao="comecar">Começar a festa</button>
-    <button class="ligacao" data-acao="passar-comando">Passar o comando a outra pessoa</button></div>`;
+    <button class="ligacao" data-acao="ver-jogadores">Jogadores e comando</button></div>`;
+}
+// Quem manda pode dar o comando a outra pessoa ou tirar alguém da sala (dois toques, para não haver enganos)
+function painelJogadores() {
+  const outros = jogadores.filter((j) => j.id !== eu);
+  return `<div class="painel-chefe"><span class="rotulo">Jogadores</span>
+    ${outros.map((j) => `<div class="linha-chefe ${j.ausente ? 'fora' : ''}">${avatar(j.cor, 40)}<span class="nome">${esc(j.nome)}${j.ausente ? '<small>foi à bifana</small>' : ''}</span>
+      ${local.confirmaTirar === j.id ? `<button class="perigo" data-acao="tirar" data-v="${j.id}">Tirar mesmo?</button>`
+        : `${j.ausente ? '' : `<button data-acao="dar-comando" data-v="${j.id}">Dar comando</button>`}<button data-acao="tirar" data-v="${j.id}">Tirar</button>`}</div>`).join('') || '<p>Ainda não entrou mais ninguém.</p>'}
+    <button class="ligacao" data-acao="ver-jogadores">Voltar</button></div>`;
 }
 // O teu cabeçudo reage ao resultado
 function reacao(me, humor) {
@@ -1557,7 +1580,7 @@ function telResultado(me, e) {
     if (e.queimou) return `<div class="palco">${SARDINHA}<h2>${e.queimou === eu ? 'Queimou-se na tua mão!' : `Queimou-se na mão de ${esc(nomeDe(e.queimou))}!`}</h2><div class="grande" style="color:var(--vermelho)">${e.queimou === eu ? '−300' : ''}</div></div>`;
     if (e.portador === eu && e.acertou && !e.passado_a) {
       return `<div class="palco"><h2>Acertaste! +100</h2><p>A quem atiras a sardinha?</p></div>
-        <div class="botoes-resp">${jogadores.filter((j) => j.id !== eu).map((j) => `<button class="resp" data-acao="passar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
+        <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="passar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
     }
     if (e.passado_a === eu) return `<div class="palco">${SARDINHA}<h2>${esc(nomeDe(e.portador))} atirou-te a sardinha!</h2><p>Prepara-te para responder.</p></div>`;
     return `<div class="palco">${certaTxt}<p>${esc(fraseGalo())}</p></div>`;
@@ -1569,7 +1592,7 @@ function telResultado(me, e) {
         <button class="resp" data-acao="modo-partida" data-v="tapar" style="background:var(--rosa)">Tapar-lhe uma opção</button></div>`;
     }
     return `<div class="palco"><h2>A quem?</h2><p>${local.modoPartida === 'trocar' ? 'Botões trocados' : 'Uma opção tapada'} na próxima pergunta.</p></div>
-      <div class="botoes-resp">${jogadores.filter((j) => j.id !== eu).map((j) => `<button class="resp" data-acao="pregar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
+      <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="pregar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}</button>`).join('')}</div>`;
   }
   if (e.formato === 'numero') {
     const g = (e.ganhos || {})[eu] || 0;
@@ -1581,7 +1604,7 @@ function telResultado(me, e) {
   }
   if (e.tipo === 'carteirista' && e.ladrao === eu && !e.roubo) {
     return `<div class="palco"><h2>És o carteirista!</h2><p>A quem roubas 200 pontos?</p></div>
-      <div class="botoes-resp">${jogadores.filter((j) => j.id !== eu).map((j) => `<button class="resp" data-acao="roubar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}<br>${j.pontos}</button>`).join('')}</div>`;
+      <div class="botoes-resp">${alvos().map((j) => `<button class="resp" data-acao="roubar" data-v="${j.id}" style="background:${esc(j.cor)}">${esc(j.nome)}<br>${j.pontos}</button>`).join('')}</div>`;
   }
   if (e.tipo === 'pau_de_sebo') {
     const d = (e.alturas || {})[eu];
@@ -1848,11 +1871,21 @@ app.addEventListener('click', async (ev) => {
       b.disabled = true;
       await sb.rpc('cr_pausa', { p_code: code, p_ligada: b.dataset.v === '1' });
       b.disabled = false;
-    } else if (acao === 'passar-comando') {
-      local.passarComando = !local.passarComando;
+    } else if (acao === 'tirar') {
+      if (local.confirmaTirar !== b.dataset.v) { local.confirmaTirar = b.dataset.v; return render(true); }
+      local.confirmaTirar = null;
+      b.disabled = true;
+      await sb.rpc('cr_tirar', { p_code: code, p_id: b.dataset.v });
+      await recarregar(true);
+    } else if (acao === 'ver-jogadores') {
+      local.verJogadores = !local.verJogadores; local.confirmaTirar = null;
+      // Com a lista aberta o jogo espera; ao fechar, segue
+      if (local.verJogadores && sala.fase === 'resultado' && !sala.pausa) { local.pausaDaLista = true; sb.rpc('cr_pausa', { p_code: code, p_ligada: true }).then(() => {}, () => {}); }
+      else if (!local.verJogadores && local.pausaDaLista) { local.pausaDaLista = false; sb.rpc('cr_pausa', { p_code: code, p_ligada: false }).then(() => {}, () => {}); }
       render(true);
     } else if (acao === 'dar-comando') {
-      local.passarComando = false;
+      local.verJogadores = false;
+      if (local.pausaDaLista) { local.pausaDaLista = false; await sb.rpc('cr_pausa', { p_code: code, p_ligada: false }); }
       await sb.rpc('cr_chefe', { p_code: code, p_para: b.dataset.v });
     } else if (acao === 'mj-guardar') {
       if (local.mjFeito === sala.seq) return;
@@ -1946,6 +1979,8 @@ async function arrancar() {
   await recarregar();
   if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
   setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); telMjEnviar(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
+  darSinal(true);
+  setInterval(darSinal, 1000);
   setInterval(() => { if (document.visibilityState === 'visible') recarregar(); }, 4000);
   setInterval(sincronizar, 60000);
 }
