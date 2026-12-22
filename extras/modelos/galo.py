@@ -80,7 +80,7 @@ def aro_z(c,R,r,m):
     n,k=q(24,8),q(8,4); vs=[(c[0]+(R+r*math.cos(2*math.pi*j/k))*math.cos(2*math.pi*i/n),c[1]+(R+r*math.cos(2*math.pi*j/k))*math.sin(2*math.pi*i/n),c[2]+r*math.sin(2*math.pi*j/k)) for i in range(n) for j in range(k)]; malha('aroz',vs,[(i*k+j,((i+1)%n)*k+j,((i+1)%n)*k+(j+1)%k,i*k+(j+1)%k) for i in range(n) for j in range(k)],m)
 def galo(pose):
     mod.PARTE='corpo'; pr=m_('preto',PT,.34,.45); ve=m_('crista','#DE2A20',.34,.45,.05)
-    ex,ab={'neutro':('n',0),'fala':('n',.75),'aponta':('pisca',.75),'festa':('feliz',.9),'pensa':('cima',0),'triste':('triste',.0),'espanto':('susto',.7),'baile':('feliz',.8),'sardinha':('susto',.9),'apagao':('preocupa',.35),'pau':('preocupa',.3)}[pose]
+    ex,ab={'neutro':('n',0),'fala':('n',.75),'aponta':('pisca',.75),'festa':('feliz',.9),'pensa':('cima',0),'triste':('triste',.0),'espanto':('susto',.7),'baile':('feliz',.8),'sardinha':('susto',.9),'apagao':('preocupa',.35),'pau':('preocupa',.3),'logo':('n',.85)}[pose]
     o=torno2(PF,pano('corpo',PT,bordado()),1,.96,seg=q(140,32),n=q(90,26)); mm=o.data.materials[0].node_tree.nodes['Principled BSDF']; mm.inputs['Roughness'].default_value=.42; mm.inputs['Coat Weight'].default_value=.18
     for v in o.data.vertices: e=eixo(v.co.z); v.co.x+=e[0]; v.co.y+=e[1]
     for k in range(q(18,10)):
@@ -104,6 +104,7 @@ def galo(pose):
     elif pose=='triste': asa_dobrada(1,-.06); asa_dobrada(-1,.12)
     elif pose=='fala': asa_dobrada(1); braco(-1,E(SE,(-1.38,-.55,1.98),(-1.36,-1.0,2.42)),'punho'); micro((-1.36,-1.12,2.62))
     elif pose=='aponta': braco(-1,anca_e,'punho'); braco(1,E(SD,(1.42,-.55,2.12),(1.92,-.75,2.36)),'aberta')
+    elif pose=='logo': braco(-1,E(SE,(-1.38,-.40,2.40),(-1.62,-.55,2.98)),'aberta'); braco(1,E(SD,(1.40,-.40,2.38),(1.66,-.55,2.94)),'aberta')
     elif pose=='festa': braco(-1,E(SE,(-1.42,-.35,2.45),(-1.52,-.45,3.05)),'punho'); braco(1,E(SD,(1.42,-.35,2.42),(1.46,-.45,3.02)),'punho')
     elif pose=='pensa': braco(1,anca_d,'punho'); braco(-1,E(SE,(-1.30,-.80,2.05),(-.92,-1.18,2.72)),'punho')
     elif pose=='espanto': asa_dobrada(1); braco(-1,E(SE,(-1.32,-.70,2.20),(-1.08,-1.10,2.86)),'aberta')

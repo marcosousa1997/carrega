@@ -1,6 +1,6 @@
 // Regras dos sete minijogos. Correm só no ecrã principal; os toques chegam dos telemóveis com a hora a que foram dados.
 // Não desenha nada: a cena 3D (cena3d.js) e a versão simples (cena2d.js) leem daqui o que se passa.
-import { PETISCOS, area, meio, faca } from './petiscos.js?v=27';
+import { PETISCOS, area, meio, faca } from './petiscos.js?v=28';
 
 export const J = { gente: [], demo: false, jogo: null, som: () => {}, relogio: () => Date.now() / 1000 };
 export const JOGOS = {};

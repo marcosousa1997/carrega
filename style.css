@@ -337,7 +337,7 @@ input { font: inherit; }
 /* O nome acompanha a curva da faixa do logótipo (mesmas coordenadas da imagem) */
 .inicio h1.logo-titulo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; line-height: 0; }
 .logo-titulo svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.logo-titulo text { font-family: var(--titulo); font-weight: 800; font-size: 78px; fill: var(--noite); }
+.logo-titulo text { font-family: var(--titulo); font-weight: 800; font-size: 72px; fill: var(--noite); }
 @media (min-aspect-ratio: 1/1) { .logo { width: min(320px, 44vh); } }
 
 /* Objetos dos minijogos */

@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=27';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=28';
 
-const VERSAO = 27;
+const VERSAO = 28;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -608,7 +608,7 @@ function lerRespostas() {
 
 function renderInicio() {
   app.innerHTML = `<div class="inicio">${bandeiras()}
-    <div class="logo"><img src="img/logotipo.webp" alt="" draggable="false"><h1 class="logo-titulo" aria-label="Carrega!"><svg viewBox="0 0 647 700" aria-hidden="true"><path id="curva-faixa" d="M82 619 Q325 697 568 619" fill="none"/><text text-anchor="middle"><textPath href="#curva-faixa" startOffset="50%">Carrega!</textPath></text></svg></h1></div>
+    <div class="logo"><img src="img/logotipo.webp" alt="" draggable="false"><h1 class="logo-titulo" aria-label="Carrega!"><svg viewBox="0 0 647 700" aria-hidden="true"><path id="curva-faixa" d="M119 622 Q324 710 528 622" fill="none"/><text text-anchor="middle"><textPath href="#curva-faixa" startOffset="50%">Carrega!</textPath></text></svg></h1></div>
     <div class="inicio-txt"><p class="suave">O concurso do arraial: a TV mostra as perguntas e cada telemóvel é uma campainha.</p>
     <div class="botoes">
       <button class="botao" data-acao="criar">Criar sala neste ecrã</button>
