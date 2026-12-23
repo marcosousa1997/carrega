@@ -3,8 +3,8 @@ import * as T from './three.module.min.js';
 
 // altura de cada um em pé, para o nome ficar mesmo por cima da cabeça
 export const ALTURA = { azul: 0.95, laranja: 0.95, verde: 0.77, rosa: 0.92, lilas: 0.84, amarelo: 0.9, turquesa: 0.92, vermelho: 0.92 };
-const EXPR = ['normal', 'feliz', 'triste', 'surpresa', 'vitoria']; const cache = {}; let relevo;
-const lerRelevo = () => (relevo ||= fetch('mj/pers/relevo.bin?v=34').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), z: new Uint8Array(b, 4 + n) }; }).catch((e) => { relevo = null; throw e; }));
+const cache = {}; let relevo;
+const lerRelevo = () => (relevo ||= fetch('mj/pers/relevo.bin?v=35').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), z: new Uint8Array(b, 4 + n) }; }).catch((e) => { relevo = null; throw e; }));
 
 // uma geometria por expressão: o desenho em relevo, só nos quadrados onde há tinta
 function insufla(R, folha, c) {
@@ -17,8 +17,8 @@ function insufla(R, folha, c) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(I); g.computeVertexNormals(); g.userData.fica = true; return g;
 }
 export function buscar(n) {
-  return (cache[n] ||= Promise.all([lerRelevo(), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=34`)]).then(([R, tex]) => {
-    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const folha = R.p[n]; const geo = {}; folha.c.forEach((c, i) => { geo[EXPR[i]] = insufla(R, folha, c); }); return { geo, tex };
+  return (cache[n] ||= Promise.all([lerRelevo(), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=35`)]).then(([R, tex]) => {
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const folha = R.p[n]; const geo = {}; folha.c.forEach((c) => { geo[c.e] = insufla(R, folha, c); }); return { geo, tex };
   }).catch((e) => { delete cache[n]; throw e; }));
 }
 
@@ -35,13 +35,13 @@ function pele(tex, u) {
 }
 export function criar(n, h) {
   const raiz = new T.Group(); raiz.scale.setScalar(h); const u = { uPe: { value: 0 }, uOnda: { value: 0 }, uCurva: { value: 0 }, uGinga: { value: 0 } };
-  const b = { raiz, u, pronto: false, mat: null, cor: '#fff', expr: '', yaw: 0, estica: 0, j: { ...REPOUSO }, fase: Math.random() * 6 };
+  const b = { raiz, u, pronto: false, mat: null, cor: '#fff', expr: '', yaw: 0, estica: 0, vista: 'frente', espelho: 1, j: { ...REPOUSO }, fase: Math.random() * 6 };
   buscar(n).then(({ geo, tex }) => {
     b.geo = geo; b.mat = pele(tex, u); tingir(b, b.cor); b.corpo = new T.Mesh(geo.normal, b.mat); b.corpo.castShadow = true; b.corpo.customDepthMaterial = junta(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, map: tex, alphaTest: 0.5 }), u); raiz.add(b.corpo); b.pronto = true; const e = b.expr; b.expr = ''; cara(b, e || 'normal'); b.estica = 0;
   }).catch((e) => { console.warn('Boneco', n, e); b.falhou = true; });
   return b;
 }
-function cara(b, e) { if (b.expr === e) return; b.expr = e; if (!b.corpo) return; b.corpo.geometry = b.geo[e]; b.estica = 1; }
+function cara(b, e, salto = 1) { if (b.expr === e) return; b.expr = e; if (!b.corpo) return; b.corpo.geometry = b.geo[e] || b.geo.normal; b.estica = salto; }
 export function tingir(b, c) { b.cor = c; if (!b.mat) return; b.mat.color.set(c); b.mat.emissive.set(c); }
 
 const S = Math.sin; const REPOUSO = { y: 0, rz: 0, rx: 0, pe: 0, onda: 0, curva: 0, ginga: 0, cresce: 0 }; const vez = (t, a, b, s = 0.45) => (Math.floor(t / s) % 2 ? a : b);
@@ -61,9 +61,25 @@ const MODOS = {
   conduz: (t) => ({ rz: 0.03 * S(t * 3), ginga: 0.006 * S(t * 23) }),
   cai: (t) => ({ rz: 0.12 * S(t * 24), pe: 1.2 * S(t * 21), onda: 0.05 * S(t * 19), cresce: 0.05, e: 'surpresa' }),
 };
-// O desenho está de frente: vira-se para o lado para onde vai, sem nunca mostrar as costas
-const vira = (yaw) => 0.46 * S(yaw);
+// Quem tem folha de costas e de perfil vira-se a sério: de frente, de lado (o esquerdo é o direito ao espelho) ou de costas.
+// Quem ainda não tem fica de frente e só roda um pouco para o lado para onde vai
+const VIRA = 0.46; const VISTAS = new Set(['parado', 'anda', 'corre', 'salta', 'lanca', 'conduz']);
+function vista(b, modo, yaw) {
+  if (!b.geo.costas || !VISTAS.has(modo)) return 'frente';
+  if (modo === 'corre' || modo === 'salta') return 'lado';
+  const c = Math.cos(yaw); const folga = 0.14; const v = b.vista; // a folga evita que hesite entre duas vistas
+  if (c > 0.5 + (v === 'frente' ? -folga : folga)) return 'frente'; if (c < -0.5 + (v === 'costas' ? folga : -folga)) return 'costas'; return 'lado';
+}
+// devolve [desenho, espelho, rotação que falta, quanto mexem as pernas]
+function pose(b, modo, yaw, f, expr) {
+  const v = b.vista = vista(b, modo, yaw); const s = S(yaw);
+  if (v === 'frente') return [expr, 1, VIRA * s, 1];
+  if (v === 'costas') return [modo === 'anda' ? 'costas-anda' : modo === 'lanca' && f > 0.35 ? 'costas-lanca' : 'costas', modo === 'anda' && S(f) < 0 ? -1 : 1, -VIRA * s, modo === 'anda' ? 0.35 : 1];
+  const l = s < 0 ? -1 : 1; if (modo === 'parado' || modo === 'conduz') return [expr, 1, VIRA * s, 1];
+  return [modo === 'salta' ? 'salta' : 'corre', l, -VIRA * Math.cos(yaw) * l, 0.5];
+}
 export function mexer(b, t, dt, { modo = 'parado', f = 0, yaw = 0, rapido = 15 } = {}) {
   if (!b.pronto) return; const a = { ...REPOUSO, ...MODOS[modo](t + b.fase, f) }; const k = 1 - Math.exp(-dt * rapido); const j = b.j; for (const n in REPOUSO) j[n] += (a[n] - j[n]) * k;
-  cara(b, a.e || 'normal'); b.estica *= Math.exp(-dt * 11); b.yaw += (vira(yaw) - b.yaw) * (1 - Math.exp(-dt * 13)); const alto = 1 + j.cresce + 0.13 * S(b.estica * Math.PI); b.raiz.rotation.set(j.rx, b.yaw, j.rz, 'YXZ'); b.corpo.position.y = j.y; b.corpo.scale.set(1 / Math.sqrt(alto), alto, 1 / Math.sqrt(alto)); b.u.uPe.value = j.pe; b.u.uOnda.value = j.onda; b.u.uCurva.value = j.curva; b.u.uGinga.value = j.ginga;
+  const antes = b.vista; const [desenho, lado, roda, pernas] = pose(b, modo, yaw, f, a.e || 'normal'); cara(b, desenho, antes === b.vista && b.vista === 'frente' ? 1 : 0.3); if (lado !== b.espelho) { b.espelho = lado; b.yaw = roda; } if (antes !== b.vista) b.yaw = roda;
+  b.estica *= Math.exp(-dt * 11); b.yaw += (roda - b.yaw) * (1 - Math.exp(-dt * 13)); const alto = 1 + j.cresce + 0.13 * S(b.estica * Math.PI); const largo = 1 / Math.sqrt(alto); b.raiz.rotation.set(j.rx, b.yaw, j.rz * lado, 'YXZ'); b.corpo.position.y = j.y; b.corpo.scale.set(largo * lado, alto, largo); b.u.uPe.value = j.pe * pernas; b.u.uOnda.value = j.onda; b.u.uCurva.value = j.curva; b.u.uGinga.value = j.ginga;
 }

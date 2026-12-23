@@ -1,8 +1,8 @@
 // Cenários 3D dos minijogos. Só desenha: o que se passa vem de regras.js.
 import * as T from './three.module.min.js';
-import { J } from './regras.js?v=34';
-import { contorno, pinta, PETISCOS } from './petiscos.js?v=34';
-import { ALTURA, buscar, criar, mexer, tingir } from './personagens.js?v=34';
+import { J } from './regras.js?v=35';
+import { contorno, pinta, PETISCOS } from './petiscos.js?v=35';
+import { ALTURA, buscar, criar, mexer, tingir } from './personagens.js?v=35';
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)); const ac = (a, b) => a + Math.random() * (b - a); const mistura = (a, b, k) => a + (b - a) * k;
 const CORES = ['#FFD45A', '#FF6B5E', '#5ED39A', '#6FA8FF', '#FF7EB6', '#FF9F4A'];
@@ -173,7 +173,7 @@ C3.malha = {
     const E = this.E; const voa = j.estado !== 'lancar' || (J.gente.every((p) => p.lancou)); this.k = mistura(this.k, voa ? 1 : 0, Math.min(1, dt * 1.7)); const k = this.k * this.k * (3 - 2 * this.k); for (let i = 0; i < 3; i++) { camPos.setComponent(i, mistura(this.cam[0][i], this.perto[0][i], k)); camAlvo.setComponent(i, mistura(this.cam[1][i], this.perto[1][i], k)); }
     for (const d of j.discos) { let m = this.d.get(d); if (!m) { m = new T.Group(); const r = j.R * E; m.add(cil(r, r * 1.03, 0.13, fon(d.p.cor), 0, 0.07, 0, 30), cil(r * 0.42, r * 0.42, 0.02, fon('#FFF3E0'), 0, 0.145, 0, 20), malha(new T.TorusGeometry(r * 0.86, 0.025, 6, 30).rotateX(Math.PI / 2), fon('#1E1A40'), 0, 0.14, 0)); planta(m); const s = sombra(r * 1.25, 1); s.position.y = 0.045; grupo.add(m, s); m.userData.s = s; this.d.set(d, m); } m.position.set(d.x * E, 0.03 + d.y * E * 0.8, -d.z * E); m.rotation.set(d.ar > 0 ? 0.25 * Math.sin(d.rot) : 0, d.rot, 0); m.visible = !d.fora; m.userData.s.position.set(d.x * E, 0.045, -d.z * E); m.userData.s.visible = !d.fora; if (d.po > 0.3 && !m.userData.po) { m.userData.po = true; chispas(d.x * E, 0.1, -d.z * E, 12, { v: 2.4, cor: '#D9A066', vida: 0.5 }); tremor = Math.max(tremor, 0.08); } }
     let mel = null; for (const d of j.discos) if (d.ar <= 0 && !d.fora && (!mel || j.dist(d) < j.dist(mel))) mel = d; this.aro.visible = !!mel; if (mel) { this.aro.position.set(mel.x * E, 0.06, -mel.z * E); this.aro.material.opacity = 0.7 + 0.3 * Math.sin(t * 6); } if (j.pino.caiu) { const a = j.pino.ang || 0; this.pino.rotation.set(-Math.cos(a) * j.pino.rot, 0, -Math.sin(a) * j.pino.rot); if (!this.caiu) { this.caiu = true; chispas(0, 0.8, -j.PINO.z * E, 40, { v: 5, vida: 1 }); } } else this.caiu = false;
-    J.gente.forEach((p, i) => { const b = this.b[i]; if (p.lancou && b.userData.jl !== j.ronda) { b.userData.jl = j.ronda; b.userData.tl = t; } const gl = p.lancou ? t - (b.userData.tl ?? -9) : 9; if (vivo3(b)) mexe(b, t, dt, { modo: p.festa > 0 ? 'festa' : gl < 0.75 ? 'lanca' : 'parado', f: gl / 0.75, yaw: p.festa > 0 || !p.lancou ? 0 : Math.PI - 0.35, olhar: p.lancou && !(p.festa > 0) ? Math.PI : null, rapido: 20 }); else b.rotation.z = p.lancou ? 0.06 : 0.02 * Math.sin(t * 4 + i); b.position.y = p.festa > 0 ? Math.abs(Math.sin(t * 11)) * 0.4 : 0; b.userData.etiqueta.material.opacity = 1 - k; });
+    J.gente.forEach((p, i) => { const b = this.b[i]; if (p.lancou && b.userData.jl !== j.ronda) { b.userData.jl = j.ronda; b.userData.tl = t; } const gl = p.lancou ? t - (b.userData.tl ?? -9) : 9; if (vivo3(b)) mexe(b, t, dt, { modo: p.festa > 0 ? 'festa' : gl < 0.75 ? 'lanca' : 'parado', f: gl / 0.75, yaw: p.festa > 0 ? 0 : Math.PI - 0.35, rapido: 20 }); else b.rotation.z = p.lancou ? 0.06 : 0.02 * Math.sin(t * 4 + i); b.position.y = p.festa > 0 ? Math.abs(Math.sin(t * 11)) * 0.4 : 0; b.userData.etiqueta.material.opacity = 1 - k; });
   },
 };
 
