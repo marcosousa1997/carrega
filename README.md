@@ -32,9 +32,15 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 - O ✕ no fundo do telemóvel abre as saídas: qualquer pessoa pode sair da sala; quem tem o comando pode também acabar já com pódio ou voltar ao início. Na TV, as mesmas opções aparecem na pausa.
 - Se a TV se desligar a meio, o telemóvel avisa em vez de ficar preso no «Tempo esgotado».
 
+## Ritmo das rondas
+
+- Cada ronda e cada barraca começa com a explicação em três passos (ou com o exemplo do minijogo) e espera que quem tem o comando carregue em **Começar**, na TV ou no telemóvel. Se ninguém carregar, começa sozinha ao fim de 30 segundos. Qualquer pessoa pode pedir **Repetir**.
+- No fim de cada ronda o resultado também espera por **Próxima ronda**, no máximo 30 segundos. Dentro da ronda, as perguntas seguem sozinhas.
+- No Pau de Sebo quem acerta sobe sempre: 10 metros o mais rápido, 5 metros os outros. Quem erra ou não responde cai 25 metros.
+
 ## Prémios
 
-- A entrega é na TV, num palco com cortina: as consolações vêm primeiro, à frente da cortina fechada, do último ao 4.º lugar. A cortina abre para o 3.º e o 2.º, volta a fechar com rufo e foco, e abre com quem ganhou. Cada telemóvel só mostra o prémio quando a TV o anuncia.
+- A entrega é na TV, num palco com cortina: as consolações vêm primeiro, à frente da cortina fechada, do último ao 4.º lugar. A cortina abre para o 3.º e o 2.º, volta a fechar com rufo e foco, e abre com quem ganhou. Cada prémio do pódio aparece primeiro em grande e depois voa para junto de quem o ganhou. Cada telemóvel só mostra o prémio quando a TV o anuncia.
 - No fim são sorteados três prémios, um por cada lugar do pódio (quatro possíveis para cada). A mesma TV não repete os da partida anterior.
 - Do 4.º lugar para baixo há um prémio de consolação, diferente para cada pessoa.
 - O Galo entrega até dois títulos especiais, tirados do que aconteceu mesmo na partida: dedo mais rápido, maior azar, minijogos, mãos queimadas, mão mais leve e maior reviravolta. Vão de preferência para quem ficou fora do pódio.

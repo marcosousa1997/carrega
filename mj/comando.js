@@ -1,6 +1,6 @@
 // Comandos dos minijogos no telemóvel: uma peça própria para cada jogo, sempre com o mesmo esqueleto (mostrador, cena, comando, dica).
 // Tudo o que mexe aqui é imediato e só do telemóvel; quem manda no jogo é a TV.
-import { desenhaPetisco, faca, meio } from './petiscos.js?v=32';
+import { desenhaPetisco, faca, meio } from './petiscos.js?v=33';
 
 const GIRO = 3.1; // voltas do carrinho, igual a regras.js
 const IMG = {}; const img = (n) => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `img/${n}.webp`; } return IMG[n]; };
@@ -30,7 +30,7 @@ export function htmlComando(mj, p, u) {
   else if (p.b === 'segura') peca = `<div class="cmd-pedal"><span></span><b>${e(p.t)}</b></div>`;
   else if (p.r) peca = `<div class="cmd-res ${p.h || ''}">${e(p.r)}</div>`;
   else peca = u.campainha(p.t, p.c === 'quente' ? '#FF6B5E' : u.cor, p.off ? 'premido apagado' : '');
-  const topo = u.treino ? `<div class="cmd-regra"><h2>${e(u.nome)}</h2><p>${e(u.regra)}</p></div>` : `<div class="cmd-visor"><b id="cmd-val"></b><span>${LEGENDA[mj] || ''}</span></div>`;
+  const topo = u.treino ? `<div class="cmd-regra"><h2>${e(u.nome)}</h2>${u.espera || `<p>${e(u.regra)}</p>`}</div>` : `<div class="cmd-visor"><b id="cmd-val"></b><span>${LEGENDA[mj] || ''}</span></div>`;
   const tipo = p.off ? 'nada' : p.b === 'corte' ? 'toca' : p.b;
   return `<div class="palco cmd cmd-j-${mj} ${u.treino ? 'treino' : ''}" data-mjt="${tipo}">${topo}${(CENA[mj] || (() => ''))(p, c)}${peca}<p class="cmd-dica">${u.treino ? `<em>Experimenta!</em> ${e(u.gesto)}` : e(p.s)}</p></div>`;
 }
