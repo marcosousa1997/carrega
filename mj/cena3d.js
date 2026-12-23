@@ -1,8 +1,8 @@
 // Cenários 3D dos minijogos. Só desenha: o que se passa vem de regras.js.
 import * as T from './three.module.min.js';
-import { J } from './regras.js?v=31';
-import { contorno, pinta, PETISCOS } from './petiscos.js?v=31';
-import { buscar, criar, mexer, tingir } from './personagens.js?v=31';
+import { J } from './regras.js?v=32';
+import { contorno, pinta, PETISCOS } from './petiscos.js?v=32';
+import { buscar, criar, mexer, tingir } from './personagens.js?v=32';
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)); const ac = (a, b) => a + Math.random() * (b - a); const mistura = (a, b, k) => a + (b - a) * k;
 const CORES = ['#FFD45A', '#FF6B5E', '#5ED39A', '#6FA8FF', '#FF7EB6', '#FF9F4A'];

@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=31';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=32';
 
-const VERSAO = 31;
+const VERSAO = 32;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -53,6 +53,11 @@ const PREMIO = {
   galo: 'um galo de louça', garrafao: 'um garrafão de tinto', ventoinha: 'uma ventoinha', panela: 'uma panela de pressão',
   porco: 'um porco de peluche', peixinho: 'um peixinho dourado', manjerico: 'um manjerico com quadra', chinelos: 'uns chinelos de quarto',
   'rifa-branca': 'uma rifa em branco', guardanapo: 'um guardanapo da bifana', 'sardinha-queimada': 'uma sardinha queimada', 'balao-furado': 'um balão furado', 'copo-vazio': 'um copo vazio',
+};
+const CONSOLO = {
+  'rifa-branca': (n) => `Rifa em branco para ${n}. Foi mesmo quase!`, guardanapo: (n) => `A bifana já lá vai. ${n} fica com o guardanapo!`,
+  'sardinha-queimada': (n) => `Sardinha bem passada para ${n}. Bem passada demais!`, 'balao-furado': (n) => `Este balão já não sobe, ${n}. Nem com jeitinho!`,
+  'copo-vazio': (n) => `Um copo vazio para ${n}. Alguém bebeu primeiro!`,
 };
 // Títulos especiais: v é o valor que o servidor guardou; f fala da pessoa (TV), eu fala com ela (telemóvel)
 const vezes = (v) => (Number(v) === 1 ? 'uma vez' : `${v} vezes`);
@@ -141,6 +146,11 @@ function avatar(cor, tam = 48) {
 // Ilustrações do Galo: a pose acompanha o momento do jogo
 const POSES = ['neutro', 'fala', 'festa', 'espanto', 'aponta', 'apagao', 'pensa', 'triste', 'sardinha', 'baile', 'pau'];
 POSES.forEach((p) => { const im = new Image(); im.src = `img/galo-${p}.webp`; });
+// A TV vai buscar a cortina logo no lobby, para estar pronta na entrega dos prémios
+function prepararCortina() {
+  if (local.cortina) return;
+  local.cortina = ['cortina', 'cortina-sanefa', 'cortina-boca', 'foco', 'podio'].map((n) => { const im = new Image(); im.src = `img/${n}.webp`; return im; });
+}
 function poseGalo() {
   if (!sala || sala.fase === 'espera') return 'aponta';
   const e = sala.estado || {};
@@ -477,7 +487,7 @@ function efeitosDeEntrada(raiz) {
     const me = eus();
     if (sala.fase === 'fim') {
       const pos = posicaoMinha();
-      if (visto() < temposFim()[Math.min(2, Math.max(0, pos))]) return;
+      if (visto() < horaDe(pos)) return;
       if (pos === 0) { festa(innerWidth / 2, innerHeight * 0.45, 120); fogoDeArtificio(5000); } else if (pos < 3) festa(innerWidth / 2, innerHeight * 0.45, 60);
       return;
     }
@@ -595,7 +605,7 @@ function tituloAgendar() {
 function agendarTransicoes() {
   if (!sala) return;
   const e = sala.estado || {};
-  if (sala.fase === 'fim') { const falta = temposFim()[Math.min(2, Math.max(0, posicaoMinha()))] - visto(); if (modo === 'jogador') { tituloAgendar(); if (falta > 0) agendar(falta); } return; }
+  if (sala.fase === 'fim') { const falta = horaDe(posicaoMinha()) - visto(); if (modo === 'jogador') { tituloAgendar(); if (falta > 0) agendar(falta); } return; }
   if (sala.fase !== 'pergunta' && sala.fase !== 'minijogo') return;
   const t = agora();
   const prox = [sala.abre_em, sala.fecha_em, e.pergunta_em, e.ver_ate].filter((x) => x > t);
@@ -604,16 +614,21 @@ function agendarTransicoes() {
 
 const pontosDe = (j) => j.pontos;
 
-// Entrega dos prémios: 3.º, 2.º, rufo e só depois o 1.º (tempos em ms desde que o ecrã apareceu)
+// Entrega dos prémios, em ms desde que o ecrã apareceu: consolações à frente da cortina fechada, a cortina abre (t.abre)
+// para o 3.º e o 2.º, volta a fechar com foco e rufo (t[3]) e abre com o 1.º. t[7 + i] é a hora de quem ficou em 4.º + i
 function temposFim() {
   const n = jogadores.length;
   const antigo = agora() - Date.parse(sala?.updated_at) > 90000; // quem abre a página muito depois já não espera
-  if (antigo) return [0, 0, 0, 0, 0, 0, 0];
-  const t = [0, 0, 0, 0, Infinity, Infinity, Infinity]; let k = 1800;
-  if (n >= 3) { t[2] = k; k += 4300; }
-  if (n >= 2) { t[1] = k; k += 4300; }
+  if (antigo) { const z = Array(7 + Math.max(0, n - 3)).fill(0); z.abre = 0; return z; }
+  const t = [0, 0, 0, 0, Infinity, Infinity, Infinity]; let k = 2400;
+  for (let i = n - 4; i >= 0; i--) { t[7 + i] = k; k += 2500; }
+  if (n > 3) k += 500;
+  t.abre = n >= 2 ? k : Infinity;
+  if (n >= 2) k += 1300;
+  if (n >= 3) { t[2] = k; k += 4000; }
+  if (n >= 2) { t[1] = k; k += 4000; }
   t[3] = k; // rufo
-  t[0] = k + 2800;
+  t[0] = k + 4300;
   const nt = titulosFim().length;
   if (nt) { t[4] = t[0] + 8000; if (nt > 1) t[5] = t[4] + 6000; t[6] = (nt > 1 ? t[5] : t[4]) + 6000; }
   return t;
@@ -621,6 +636,8 @@ function temposFim() {
 // Lugar com empates: quem tem os mesmos pontos fica no mesmo lugar
 const lugarDe = (j) => 1 + jogadores.filter((o) => (o.altura ?? -1) > (j.altura ?? -1) || ((o.altura ?? -1) === (j.altura ?? -1) && pontosDe(o) > pontosDe(j))).length;
 const posicaoMinha = () => ordenar(jogadores).findIndex((j) => j.id === eu);
+// Hora a que a TV anuncia quem ficou nesta posição
+const horaDe = (pos) => temposFim()[pos < 3 ? Math.max(0, pos) : pos + 4] ?? 0;
 
 // As escolhas do telemóvel sobrevivem a um recarregar da página
 function guardarRespostas() {
@@ -1042,6 +1059,8 @@ function etapaFim() {
   if (d >= T[3]) return 'rufo';
   if (n >= 2 && d >= T[1]) return 'l1';
   if (n >= 3 && d >= T[2]) return 'l2';
+  if (d >= T.abre) return 'cortina';
+  for (let i = 0; i < n - 3; i++) if (d >= T[7 + i]) return 'c' + i;
   return 'abre';
 }
 function cenaFim(etapa) {
@@ -1055,9 +1074,16 @@ function cenaFim(etapa) {
   if (etapa === 'l0') return { titulo: `${nome(0)} ganhou!`, frase: `Palmas para ${nome(0)}! Leva ${PREMIO[premioDe(0)]} e a fama até ao próximo arraial.`, pose: 'festa', voz: `${nome(0)}! Parabéns! Leva ${PREMIO[premioDe(0)]}!` };
   if (etapa === 'rufo') return { titulo: 'E o 1.º lugar é…', frase: 'Rufem os tambores…', pose: 'espanto', voz: 'E quem ganhou o arraial foi…' };
   if (etapa === 'l1') return { titulo: `2.º lugar: ${nome(1)}`, frase: `${nome(1)} leva ${PREMIO[premioDe(1)]}. Foi por um triz!`, pose: 'aponta', voz: `Em segundo lugar, ${nome(1)}! Leva ${PREMIO[premioDe(1)]}.` };
+  if (etapa === 'cortina') return { titulo: 'E agora, o pódio!', frase: 'Abram a cortina!', pose: 'aponta', voz: 'E agora, o pódio!' };
+  if (etapa[0] === 'c') {
+    const i = Number(etapa[1]) + 3; const n = nome(i); const c = consoloDe(ord[i].id);
+    return { titulo: `${i + 1}.º lugar: ${n}`, frase: c ? CONSOLO[c](n) : `Uma grande salva de palmas para ${n}!`, pose: Number(etapa[1]) % 2 ? 'fala' : 'aponta', voz: `${n}! ${c ? PREMIO[c] : 'Palmas'}!` };
+  }
   if (etapa === 'l2') return { titulo: `3.º lugar: ${nome(2)}`, frase: `${nome(2)} leva ${PREMIO[premioDe(2)]}. Já não vai de mãos a abanar.`, pose: 'aponta', voz: `Em terceiro lugar, ${nome(2)}! Leva ${PREMIO[premioDe(2)]}.` };
   return { titulo: 'Os prémios da quermesse', frase: 'Chegou a hora! Quem leva o quê?', pose: 'fala', voz: 'E agora, os prémios da quermesse!' };
 }
+const cortinaFechada = (etapa) => etapa === 'abre' || etapa === 'rufo' || /^c\d/.test(etapa);
+const consolosAVista = (etapa) => etapa === 'abre' || /^c\d/.test(etapa);
 const depoisDoVencedor = (etapa) => ['l0', 't0', 't1', 'fica'].includes(etapa);
 function tvFim() {
   const ord = ordenar(jogadores);
@@ -1066,14 +1092,21 @@ function tvFim() {
   const marca = (j) => (final ? (j.altura > 0 ? Math.round(j.altura) + ' m no mastro' : 'caiu do mastro') : j.pontos + ' pontos');
   const lugar = (i) => ord[i] ? `<div class="lugar-p p${i} ${d >= T[i] ? 'revelado' : ''}" data-lugar="${i}">
       <div class="fig-p">${figura(ord[i].cor, '100%', '', 'feliz')}<img class="premio-p" src="img/premio-${premioDe(i)}.webp" alt="${PREMIO[premioDe(i)]}" draggable="false"></div>
-      <div class="placa"><b>${i + 1}.º</b><span class="nome">${esc(ord[i].nome)}</span><small>${marca(ord[i])}</small></div></div>` : '';
+      <div class="placa"><b>${i + 1}.º</b><span class="nome ${ord[i].nome.length > 12 ? 'maior' : ''}">${esc(ord[i].nome)}</span><small>${marca(ord[i])}</small></div></div>` : '';
+  const cortina = '<img class="ct-m" src="img/cortina.webp" alt="" draggable="false">';
   app.innerHTML = `<div class="tv">
-    <div class="fim-tv" data-etapa="${depoisDoVencedor(etapa) ? 'l0' : etapa}"><div class="raios" aria-hidden="true"></div>
-      <h2 class="vencedor" id="fim-titulo">${esc(c.titulo)}</h2>
+    <div class="fim-tv ${d < 400 ? 'chega' : ''}" data-etapa="${depoisDoVencedor(etapa) ? 'l0' : etapa}" data-cortina="${cortinaFechada(etapa) ? 'fechada' : 'aberta'}" data-parte="${consolosAVista(etapa) ? 'consolos' : 'podio'}"><div class="raios" aria-hidden="true"></div>
+      <div class="ct" aria-hidden="true"><div class="ct-lado">${cortina}</div><div class="ct-lado espelho">${cortina}</div>
+        <img class="ct-boca" src="img/cortina-boca.webp" alt="" draggable="false"><img class="ct-sanefa" src="img/cortina-sanefa.webp" alt="" draggable="false"></div>
+      <img class="ct-foco" src="img/foco.webp" alt="" draggable="false">
+      <h2 class="vencedor ${c.titulo.length > 29 ? 'comprido' : ''}" id="fim-titulo">${esc(c.titulo)}</h2>
       <div class="fim-galo"><div class="balao" id="galo-frase">${esc(c.frase)}</div>${galo(c.pose)}</div>
       <div class="palco-podio"><img class="podio-img" src="img/podio.webp" alt="" draggable="false">${[1, 2, 0].map(lugar).join('')}</div>
-      <div class="fim-dir">${ord.length > 3 ? `<div class="cartao resto"><span class="rotulo">Também deram luta</span>${ord.slice(3).map((j, i) => `<div class="linha-ordem">${avatar(j.cor, 'calc(2.6 * var(--u))')}<span class="nome">${i + 4}.º ${esc(j.nome)}${consoloDe(j.id) ? `<small>${PREMIO[consoloDe(j.id)]}</small>` : ''}</span>${consoloDe(j.id) ? `<img class="consolo-i" src="img/premio-${consoloDe(j.id)}.webp" alt="">` : ''}</div>`).join('')}</div>` : ''}
-        ${titulosFim().map((x, i) => { const j = jogadores.find((o) => o.id === x.id); return `<div class="cartao titulo-p ${d >= T[4 + i] ? 'revelado' : ''}" data-titulo="${i}"><img src="img/titulo-${x.t}.webp" alt="" draggable="false"><div><span class="rotulo">${TITULOS[x.t].nome}</span><b>${avatar(j.cor, 'calc(2.4 * var(--u))')}<span class="nome">${esc(j.nome)}</span></b></div></div>`; }).join('')}
+      ${ord.length > 3 ? `<div class="fim-cons" data-n="${ord.length - 3}">${ord.slice(3).map((j, i) => `<div class="cons-p ${d >= T[7 + i] ? 'revelado' : ''}" data-cons="${i}">
+        <div class="cons-fig">${figura(j.cor, '100%')}${consoloDe(j.id) ? `<img class="premio-p" src="img/premio-${consoloDe(j.id)}.webp" alt="" draggable="false">` : ''}</div>
+        <div class="placa"><b>${i + 4}.º</b><span class="nome">${esc(j.nome)}</span>${consoloDe(j.id) ? `<small>${PREMIO[consoloDe(j.id)]}</small>` : ''}</div></div>`).reverse().join('')}</div>` : ''}
+      <div class="fim-dir">${ord.length > 3 ? `<div class="cartao resto"><span class="rotulo">Também deram luta</span>${ord.slice(3).map((j, i) => `<div class="linha-ordem">${avatar(j.cor, 'calc(2.6 * var(--u))')}<span class="nome ${j.nome.length > 12 ? 'maior' : j.nome.length > 8 ? 'longo' : ''}">${i + 4}.º ${esc(j.nome)}</span>${consoloDe(j.id) ? `<img class="consolo-i" src="img/premio-${consoloDe(j.id)}.webp" alt="">` : ''}</div>`).join('')}</div>` : ''}
+        ${titulosFim().map((x, i) => { const j = jogadores.find((o) => o.id === x.id); return `<div class="cartao titulo-p ${d >= T[4 + i] ? 'revelado' : ''}" data-titulo="${i}"><img src="img/titulo-${x.t}.webp" alt="" draggable="false"><div><span class="rotulo">${TITULOS[x.t].nome}</span><b>${avatar(j.cor, 'calc(2.4 * var(--u))')}<span class="nome ${j.nome.length > 12 ? 'maior' : j.nome.length > 9 ? 'longo' : ''}">${esc(j.nome)}</span></b></div></div>`; }).join('')}
         <button class="botao-tv outra ${depoisDoVencedor(etapa) ? '' : 'escondido'}" data-acao="outra">Jogar outra vez</button></div>
     </div></div>`;
 }
@@ -1083,6 +1116,7 @@ function atualizarFim() {
   if (!palco) return;
   const etapa = etapaFim(); const T = temposFim(); const d = visto();
   document.querySelectorAll('[data-lugar]').forEach((el) => el.classList.toggle('revelado', d >= T[Number(el.dataset.lugar)]));
+  document.querySelectorAll('[data-cons]').forEach((el) => el.classList.toggle('revelado', d >= T[7 + Number(el.dataset.cons)]));
   document.querySelectorAll('[data-titulo]').forEach((el) => el.classList.toggle('revelado', d >= T[4 + Number(el.dataset.titulo)]));
   const k = `${sala.seq}:${etapa}`;
   if (local.fimEtapa === k) return;
@@ -1090,8 +1124,10 @@ function atualizarFim() {
   local.fimEtapa = k;
   const c = cenaFim(etapa);
   palco.dataset.etapa = depoisDoVencedor(etapa) ? 'l0' : etapa;
+  palco.dataset.cortina = cortinaFechada(etapa) ? 'fechada' : 'aberta';
+  palco.dataset.parte = consolosAVista(etapa) ? 'consolos' : 'podio';
   const titulo = document.getElementById('fim-titulo'); const frase = document.getElementById('galo-frase'); const im = palco.querySelector('.galo-img');
-  if (titulo) { titulo.textContent = c.titulo; titulo.classList.remove('bate'); void titulo.offsetWidth; titulo.classList.add('bate'); }
+  if (titulo) { titulo.textContent = c.titulo; titulo.classList.toggle('comprido', c.titulo.length > 29); titulo.classList.remove('bate'); void titulo.offsetWidth; titulo.classList.add('bate'); }
   if (frase) frase.textContent = c.frase;
   if (im) { im.dataset.pose = c.pose; im.src = `img/galo-${c.pose}.webp`; }
   palco.querySelector('.outra')?.classList.toggle('escondido', !depoisDoVencedor(etapa));
@@ -1099,6 +1135,8 @@ function atualizarFim() {
   if (c.voz && opcaoTV('carrega.voz', true)) falar(c.voz);
   if (etapa === 't0' || etapa === 't1') { tocarSom(3); setTimeout(() => festa(...centroDe(`[data-titulo="${etapa[1]}"]`), 70), 300); }
   if (etapa === 'l1' || etapa === 'l2') { tocarSom(3); setTimeout(() => festa(...centroDe(`.p${etapa[1]} .fig-p`), 60), 350); }
+  if (['abre', 'cortina', 'rufo', 'l0'].includes(etapa)) panoCorre(etapa === 'l0' ? 0.5 : 1.1);
+  if (/^c\d/.test(etapa)) { badumtss(); setTimeout(() => festa(...centroDe(`[data-cons="${etapa[1]}"]`), 24, 0.7), 350); }
   if (etapa === 'rufo') rufo(T[0] - T[3]);
   if (etapa === 'l0') { fanfarra(); setTimeout(() => festa(...centroDe('.p0 .fig-p'), 160, 1.3), 300); fogoDeArtificio(12000); }
 }
@@ -1110,9 +1148,32 @@ function rufo(ms) {
     for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * (1 - i / dd.length);
     for (let t = 0; t < dur; t += 0.055) {
       const f = a.createBufferSource(); const g = a.createGain(); const lp = a.createBiquadFilter();
-      f.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = 0.05 + 0.2 * (t / dur) ** 2;
+      f.buffer = buf; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = 0.22 + 0.85 * (t / dur) ** 2;
       f.connect(lp); lp.connect(g); g.connect(a.destination); f.start(t0 + t);
     }
+  } catch {}
+}
+// Ruído curto filtrado: serve para a cortina a correr e para os pratos
+function sopro(t, dur, f0, f1, vol, tipo = 'bandpass') {
+  const a = ctx(); const n = Math.ceil(a.sampleRate * dur); const buf = a.createBuffer(1, n, a.sampleRate); const dd = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) dd[i] = Math.random() * 2 - 1;
+  const f = a.createBufferSource(); const g = a.createGain(); const q = a.createBiquadFilter();
+  f.buffer = buf; q.type = tipo; q.frequency.setValueAtTime(f0, t); q.frequency.linearRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  f.connect(q); q.connect(g); g.connect(a.destination); f.start(t);
+}
+function panoCorre(dur) {
+  try {
+    const t = ctx().currentTime + 0.02;
+    sopro(t, dur, 500, 1600, 0.34);
+    for (let i = 0; i < 6; i++) nota(2600 + 180 * (i % 3), t + (dur * i) / 7, 0.05, { vol: 0.018, ataque: 0.002 }); // argolas no varão
+  } catch {}
+}
+function badumtss() {
+  try {
+    const t = ctx().currentTime + 0.05;
+    [[150, 0], [105, 0.16]].forEach(([f, d]) => { const o = nota(f, t + d, 0.22, { vol: 0.3, ataque: 0.002 }); o.frequency.exponentialRampToValueAtTime(f * 0.5, t + d + 0.2); });
+    sopro(t + 0.36, 0.7, 7000, 5200, 0.14, 'highpass');
   } catch {}
 }
 function fanfarra() {
@@ -1155,6 +1216,7 @@ function atualizarTempos() {
     const src = `img/galo-${fala ? 'fala' : im.dataset.pose}.webp`;
     if (!im.src.endsWith(src)) im.src = src;
   });
+  if (modo === 'tv') prepararCortina();
   if (modo === 'tv' && sala.fase === 'fim') atualizarFim();
   const avisoSom = document.getElementById('aviso-som');
   if (avisoSom) avisoSom.hidden = visto() < 1500 || audio?.state === 'running';
@@ -1395,7 +1457,7 @@ function soltaMj(ev) {
 addEventListener('pointerup', soltaMj); addEventListener('pointercancel', soltaMj); addEventListener('blur', () => soltaMj({ type: 'blur' }));
 
 // ---------- Telemóvel ----------
-const fimPorRevelar = () => sala?.fase === 'fim' && visto() < temposFim()[Math.min(2, Math.max(0, posicaoMinha()))];
+const fimPorRevelar = () => sala?.fase === 'fim' && visto() < horaDe(posicaoMinha());
 function cabecaTel(me, etiqueta) {
   const pos = lugarDe(me);
   const segredo = fimPorRevelar();

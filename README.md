@@ -34,6 +34,7 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 
 ## Prémios
 
+- A entrega é na TV, num palco com cortina: as consolações vêm primeiro, à frente da cortina fechada, do último ao 4.º lugar. A cortina abre para o 3.º e o 2.º, volta a fechar com rufo e foco, e abre com quem ganhou. Cada telemóvel só mostra o prémio quando a TV o anuncia.
 - No fim são sorteados três prémios, um por cada lugar do pódio (quatro possíveis para cada). A mesma TV não repete os da partida anterior.
 - Do 4.º lugar para baixo há um prémio de consolação, diferente para cada pessoa.
 - O Galo entrega até dois títulos especiais, tirados do que aconteceu mesmo na partida: dedo mais rápido, maior azar, minijogos, mãos queimadas, mão mais leve e maior reviravolta. Vão de preferência para quem ficou fora do pódio.
