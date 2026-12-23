@@ -27,6 +27,11 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 
 Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, com os relógios acertados com o servidor, e não pela ordem de chegada. As respostas certas ficam só no servidor. Nos minijogos, a TV recua até ao instante em que cada um tocou, para a rede não decidir quem ganha.
 
+## Terminar e sair
+
+- O ✕ no fundo do telemóvel abre as saídas: qualquer pessoa pode sair da sala; quem tem o comando pode também acabar já com pódio ou voltar ao início. Na TV, as mesmas opções aparecem na pausa.
+- Se a TV se desligar a meio, o telemóvel avisa em vez de ficar preso no «Tempo esgotado».
+
 ## Conteúdo
 
 - 847 perguntas: 572 de quatro opções em 11 temas, 68 de números (A Olho), 52 de ordenar (Procissão), 121 músicas e 34 desenhos. Cada uma tem um nível: 1 fácil, 2 média, 3 difícil.

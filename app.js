@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=28';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=29';
 
-const VERSAO = 28;
+const VERSAO = 29;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -190,6 +190,7 @@ async function recarregar(forcar = false) {
   ]);
   const velha = assinatura();
   if (s.data !== undefined) sala = s.data;
+  if (s.data && !s.error) local.fresca = Date.now();
   if (j.data) jogadores = j.data;
   // Sem novidades não se redesenha: assim as animações a meio não recomeçam
   if (forcar || !local.carregado || assinatura() !== velha) { local.carregado = true; render(); }
@@ -212,7 +213,7 @@ function subscrever() {
 // Sinal de vida: o telemóvel dá sinal enquanto está à vista e a TV vê quem deixou de dar (20 s = "foi buscar uma bifana")
 let ultimoSinal = 0;
 function darSinal(ja = false) {
-  if (document.visibilityState !== 'visible' || !sala) return;
+  if (document.visibilityState !== 'visible' || !sala || local.aSair) return;
   const cada = modo === 'tv' ? 5000 : 6000;
   if (!ja && Date.now() - ultimoSinal < cada) return;
   if (modo === 'jogador') { const me = eus(); if (!me || !('ausente' in me)) return; ultimoSinal = Date.now(); sb.rpc('cr_presente', { p_code: code }).then(() => {}, () => {}); }
@@ -259,7 +260,7 @@ function clac(f = 1500, vol = 0.3) {
 let travao = null;
 async function manterAceso() { try { travao = await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && code) { manterAceso(); darSinal(true); sincronizar(); recarregar(true); }
+  if (document.visibilityState === 'visible' && code) { local.fresca = 0; manterAceso(); darSinal(true); sincronizar(); recarregar(true); }
 });
 
 // ---------- Sons das campainhas, voz do Galo e música do arraial ----------
@@ -694,12 +695,18 @@ function porEscolher(e = sala?.estado || {}) {
 function pausaTV() {
   if (!sala.pausa || sala.fase !== 'resultado' || porEscolher()) return '';
   const quem = jogadores.find((j) => j.id === sala.chefe)?.nome;
-  if (jogadores.length && !presentes().length) return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Foram todos à bifana!</h2><p>O jogo espera. Voltem a abrir a página no telemóvel.</p></div>`;
+  if (jogadores.length && !presentes().length) return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Foram todos à bifana!</h2><p>O jogo espera. Voltem a abrir a página no telemóvel.</p>${saidasTV(false)}</div>`;
   return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Pausa para a bifana</h2>
-    <p>${quem ? `Continuamos quando ${esc(quem)} carregar em Continuar.` : 'Continuamos já a seguir.'}</p></div>`;
+    <p>${quem ? `Continuamos quando ${esc(quem)} carregar em Continuar.` : 'Continuamos já a seguir.'}</p>${saidasTV(true)}</div>`;
+}
+function saidasTV(continuar) {
+  if (!podeTerminar()) return '';
+  const op = (v, txt, certeza) => `<button class="botao-tv ${local.menu === v ? 'certeza' : 'discreto'}" data-acao="terminar" data-v="${v}">${local.menu === v ? certeza : txt}</button>`;
+  return `<div class="pausa-bts">${continuar ? '<button class="botao-tv" data-acao="seguinte">Continuar</button>' : ''}${op('podio', 'Acabar e ver o pódio', 'Carrega outra vez para acabar')}${op('inicio', 'Voltar ao início', 'Carrega outra vez para anular')}</div>`;
 }
 
 function renderTV() {
+  if (!sala?.pausa) local.menu = '';
   if (!sala) {
     app.innerHTML = `<div class="tv"><div class="ecra-centro"><h2>Sala ${esc(code)}</h2><p class="suave">${local.carregado ? 'Esta sala já acabou. Vou abrir outra…' : 'A ligar…'}</p></div></div>`;
     if (local.carregado && !local.aSair) { local.aSair = true; guardar('carrega.tv', ''); setTimeout(() => { location.href = location.pathname; }, 2500); }
@@ -1302,7 +1309,7 @@ function mandaToque(k, v) {
 const reservaMj = (m) => (m?.painel.b === 'corte' ? { ...m.painel, b: 'toca', cego: 1, s: 'Corta quando a faca da TV estiver a meio.' } : m?.painel);
 const painelMj = () => (mjTel.seq === sala.seq && mjTel.painel ? mjTel.painel : agora() > sala.abre_em ? reservaMj(MJ[sala.estado?.mj]) : null);
 // v (pontos) e g (ângulo do carrinho) atualizam-se sem redesenhar
-const chaveMj = () => { const p = painelMj(); return `${sala.seq}|${JSON.stringify(p && { ...p, v: 0, g: 0 })}|${eus()?.pontos}|${sala.pausa}|${souChefe()}`; };
+const chaveMj = () => { const p = painelMj(); return `${sala.seq}|${JSON.stringify(p && { ...p, v: 0, g: 0 })}|${eus()?.pontos}|${sala.pausa}|${souChefe()}|${local.menu || ''}|${local.sumida ? 1 : 0}`; };
 function telMinijogo(me) {
   const e = sala.estado || {}; const m = MJ[e.mj] || { nome: '', regra: '', gesto: '' };
   if (sala.fase === 'resultado') {
@@ -1372,7 +1379,40 @@ function rodapeTel() {
   const pausar = souChefe() && temComando() && emJogo
     ? `<button class="pausar ${sala.pausa ? 'ligada' : ''}" data-acao="pausa" data-v="${sala.pausa ? 0 : 1}">${sala.pausa ? 'Pausa marcada' : 'Pausar a seguir'}</button>` : '';
   const gente = souChefe() && temComando() && sala.fase === 'resultado' && !porEscolher() ? '<button class="pausar" data-acao="ver-jogadores">Jogadores</button>' : '';
-  return `<div class="rodape-tel"><span class="ponto"></span><span>Sala ${esc(code)}${pausar || gente ? '' : ' · relógio acertado'}</span>${pausar}${gente}</div>`;
+  return `<div class="rodape-tel"><span class="ponto"></span><span>Sala ${esc(code)}${pausar || gente ? '' : ' · relógio acertado'}</span>${pausar}${gente}
+    <button class="menu-tel" data-acao="menu" data-v="aberto" aria-label="${podeTerminar() ? 'Terminar a partida ou sair' : 'Sair da sala'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+}
+
+// ---------- Terminar a partida e sair da sala ----------
+const podeTerminar = () => !!sala && !['espera', 'fim'].includes(sala.fase) && (modo === 'tv' ? souHost() : souChefe() && temComando());
+// A TV é que faz o jogo andar: se passou a hora e nada mudou, foi desligada. Só conta com dados acabados de chegar.
+function tvSumida() {
+  if (modo !== 'jogador' || !sala || !eus() || !local.fresca || Date.now() - local.fresca > 9000) return false;
+  const e = sala.estado || {}; const t = agora();
+  if (sala.fase === 'pergunta') return t > Math.max(sala.fecha_em || 0, e.resposta_ate || 0, e.janela_ate || 0) + 12000;
+  if (sala.fase === 'minijogo') return t > (sala.fecha_em || 0) + 25000;
+  if (sala.fase === 'resultado' && !sala.pausa) return t > Math.max(Date.parse(sala.updated_at) || 0, e.passar_ate || 0, e.pregar_ate || 0, e.roubo_ate || 0) + 45000;
+  return false;
+}
+function vigiaTV() {
+  if (!local.fresca) return;
+  const s = tvSumida();
+  if (s !== !!local.sumida) { local.sumida = s; render(true); }
+}
+function telSemTV() {
+  const velha = agora() - (Date.parse(sala.updated_at) || 0) > 44 * 60000; // depois disto a TV já abre uma sala nova
+  return `<div class="palco sem-tv">${figura(eus().cor, 'min(170px, 22dvh)', '', 'triste')}<h2>${velha ? 'Esta partida ficou a meio' : 'A TV deixou de responder'}</h2>
+    <p>${velha ? 'A TV já não está nesta sala. Abre lá o jogo outra vez e lê o código novo.' : 'Abre outra vez o jogo na TV e a partida continua onde estava.'}</p></div>
+    <div class="comando">${podeTerminar() ? '<button class="botao secundario" data-acao="menu" data-v="aberto">Terminar</button>' : ''}<button class="botao" data-acao="sair" data-v="ja">Sair da sala</button></div>`;
+}
+// Folha com as saídas; o que não tem volta pede um segundo toque
+function folhaMenu() {
+  if (!local.menu) return '';
+  const op = (acao, v, titulo, texto, certeza) => `<button class="saidas-op ${local.menu === v ? 'certeza' : ''}" data-acao="${acao}" data-v="${v}"><b>${local.menu === v ? certeza : titulo}</b><span>${local.menu === v ? 'Toca outra vez para confirmar.' : texto}</span></button>`;
+  return `<button class="saidas-fundo" data-acao="menu" data-v="" aria-label="Fechar"></button><div class="saidas" role="dialog" aria-label="Terminar ou sair">
+    ${podeTerminar() ? op('terminar', 'podio', 'Acabar e ver o pódio', 'Ganha quem vai à frente agora.', 'Acabar mesmo?') + op('terminar', 'inicio', 'Voltar ao início', 'Anula a partida. Ficam todos na sala.', 'Anular a partida?') : ''}
+    ${op('sair', 'sair', 'Sair da sala', sala.fase === 'espera' || sala.fase === 'fim' ? 'Só tu é que sais.' : 'Só tu é que sais. Os outros continuam a jogar.', 'Sair mesmo?')}
+    <button class="ligacao" data-acao="menu" data-v="">Continuar a jogar</button></div>`;
 }
 
 // Quem tem o comando avança e faz pausa a partir do telemóvel
@@ -1381,7 +1421,7 @@ function comandoTel() {
   if (local.verJogadores && souChefe() && sala.fase === 'resultado') return painelJogadores();
   if (sala.fase === 'resultado' && !porEscolher()) {
     if (souChefe()) return sala.pausa
-      ? '<div class="comando"><button class="botao" data-acao="seguinte">Continuar o jogo</button></div>'
+      ? '<div class="comando"><button class="botao" data-acao="seguinte">Continuar o jogo</button></div><button class="ligacao" data-acao="menu" data-v="aberto">Terminar partida</button>'
       : '<div class="comando"><button class="botao secundario" data-acao="pausa" data-v="1">Pausa</button><button class="botao" data-acao="seguinte">Seguinte</button></div>';
     if (sala.pausa) return '<p class="em-pausa">Pausa para a bifana. O jogo já continua.</p>';
   }
@@ -1431,7 +1471,8 @@ function renderTel() {
   if (mjK && app.firstElementChild?.dataset.mj === mjK) return;
   let corpo = '';
 
-  if (sala.fase === 'espera') {
+  if (local.sumida) corpo = telSemTV();
+  else if (sala.fase === 'espera') {
     const chefe = jogadores.find((j) => j.id === sala.chefe);
     const mando = souChefe() && temComando();
     corpo = `<div class="palco dentro">${figura(me.cor, mando ? 'min(170px, 22dvh)' : 'min(260px, 34dvh)', 'danca')}<h2>Estás dentro!</h2>
@@ -1508,7 +1549,7 @@ function renderTel() {
     }
   }
   const etiqueta = e.tipo === 'minijogo' ? (MJ[e.mj]?.curto || '') : tipo && sala.fase !== 'espera' && sala.fase !== 'fim' ? (tipo.curto || tipo.nome) : '';
-  app.innerHTML = `<div class="tel">${cabecaTel(me, etiqueta)}${corpo}${rodapeTel()}</div>`;
+  app.innerHTML = `<div class="tel">${cabecaTel(me, etiqueta)}${corpo}${rodapeTel()}${folhaMenu()}</div>`;
   if (mjK) { app.firstElementChild.dataset.mj = mjK; mjDepoisDeDesenhar(); }
   atualizarTempos();
 }
@@ -1818,6 +1859,23 @@ app.addEventListener('click', async (ev) => {
       if (sala?.pergunta) falar(textoFalado(sala.pergunta));
     } else if (acao === 'outra') {
       await sb.rpc('cr_reiniciar', { p_code: code });
+    } else if (acao === 'menu') {
+      const escrito = document.getElementById('palpite')?.value;
+      local.menu = b.dataset.v; render(true);
+      const campo = document.getElementById('palpite'); if (campo && escrito) campo.value = escrito;
+    } else if (acao === 'terminar') {
+      const v = b.dataset.v;
+      if (local.menu !== v) { local.menu = v; render(true); if (modo === 'tv') app.querySelector(`[data-acao="terminar"][data-v="${v}"]`)?.focus(); return; }
+      b.disabled = true;
+      const { error } = await sb.rpc('cr_terminar', { p_code: code, p_modo: v });
+      if (error) throw error;
+      local.menu = ''; local.sumida = false;
+      await recarregar(true);
+    } else if (acao === 'sair') {
+      if (b.dataset.v === 'sair' && local.menu !== 'sair') { local.menu = 'sair'; return render(true); }
+      b.disabled = true; local.aSair = true;
+      try { await comLimite(sb.rpc('cr_sair', { p_code: code }), 2500); } catch {}
+      location.href = location.pathname;
     }
   } catch (e) {
     local.erro = traduzirErro(e);
@@ -1864,7 +1922,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else telMjTick(); galoFala(); somDoRespondente(); musicaTick(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else { vigiaTV(); telMjTick(); } galoFala(); somDoRespondente(); musicaTick(); }, 100);
   darSinal(true);
   if (modo === 'tv') setTimeout(() => abrirPalco()?.then((p) => p?.preparar()), 2500);
   setInterval(() => { darSinal(); canaisDaTV(); }, 1000);

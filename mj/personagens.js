@@ -3,7 +3,7 @@ import * as T from './three.module.min.js';
 
 const ALT = 5.1; const cache = {}; const lin = Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 export function buscar(n) {
-  return (cache[n] ||= Promise.all([fetch(`mj/pers/${n}.bin?v=28`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=28`)]).then(([b, tex]) => {
+  return (cache[n] ||= Promise.all([fetch(`mj/pers/${n}.bin?v=29`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=29`)]).then(([b, tex]) => {
     tex.colorSpace = T.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; const nj = new DataView(b).getUint32(0, true); const cab = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, nj))); const ini = 4 + nj; const geo = {};
     for (const p of cab.p) {
       let o = ini + p.o; const P = new Int16Array(b, o, p.v * 4); o += p.v * 8; const N = new Int8Array(b, o, p.v * 4); o += p.v * 4; const C = new Uint8Array(b, o, p.v * 4); o += p.v * 4; const U = new Uint16Array(b, o, p.v * 2); o += p.v * 4; const I = new Uint16Array(b, o, p.i);
