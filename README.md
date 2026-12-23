@@ -29,7 +29,7 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 
 ## Conteúdo
 
-- 427 perguntas de quatro opções em 11 temas, 36 de números (A Olho), 20 de ordenar (Procissão), 78 músicas e 34 desenhos.
+- 847 perguntas: 572 de quatro opções em 11 temas, 68 de números (A Olho), 52 de ordenar (Procissão), 121 músicas e 34 desenhos. Cada uma tem um nível: 1 fácil, 2 média, 3 difícil.
 
 ## Ilustrações
 
