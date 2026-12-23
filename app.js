@@ -1,8 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=30';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=31';
 
-const VERSAO = 30;
+const VERSAO = 31;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -48,7 +48,25 @@ const TIPOS = {
   risca: { nome: 'Risca e Rabisca', curto: 'Rabisca', regra: 'O Galo vai desenhando traço a traço. Quem adivinhar carrega e escolhe o que é. Certo vale 200; errado tira 100.' },
   pau_de_sebo: { nome: 'Final do Pau de Sebo', curto: 'Pau de Sebo', regra: 'Os pontos viram altura no mastro. A cada pergunta todos escorregam, quem erra escorrega mais e quem cai sai. Ganha quem ficar mais alto!' },
 };
-const PREMIOS = ['um faqueiro', 'um galo de louça', 'um porco de peluche'];
+const PREMIO = {
+  faqueiro: 'um faqueiro', presunto: 'um presunto', televisao: 'uma televisão das antigas', bicicleta: 'uma bicicleta',
+  galo: 'um galo de louça', garrafao: 'um garrafão de tinto', ventoinha: 'uma ventoinha', panela: 'uma panela de pressão',
+  porco: 'um porco de peluche', peixinho: 'um peixinho dourado', manjerico: 'um manjerico com quadra', chinelos: 'uns chinelos de quarto',
+  'rifa-branca': 'uma rifa em branco', guardanapo: 'um guardanapo da bifana', 'sardinha-queimada': 'uma sardinha queimada', 'balao-furado': 'um balão furado', 'copo-vazio': 'um copo vazio',
+};
+// Títulos especiais: v é o valor que o servidor guardou; f fala da pessoa (TV), eu fala com ela (telemóvel)
+const vezes = (v) => (Number(v) === 1 ? 'uma vez' : `${v} vezes`);
+const TITULOS = {
+  rapido: { nome: 'Dedo mais rápido', f: (n, v) => `${n} acertou em ${v} segundos. Esse dedo tem motor!`, eu: (v) => `Acertaste em ${v} s` },
+  azarado: { nome: 'Maior azar da noite', f: (n, v) => `${n} deixou ${v} pontos pelo caminho. Um abraço, que bem precisa!`, eu: (v) => `Perdeste ${v} pontos pelo caminho` },
+  minijogos: { nome: 'Reinado dos minijogos', f: (n, v) => `${n} fez ${v} pontos só nos minijogos. Perguntas para quê?`, eu: (v) => `${v} pontos só em minijogos` },
+  queimado: { nome: 'Mãos queimadas', f: (n, v) => `A sardinha rebentou ${vezes(v)} nas mãos de ${n}. Alguém traga gelo!`, eu: (v) => `A sardinha rebentou-te nas mãos ${vezes(v)}` },
+  ladrao: { nome: 'Mão mais leve', f: (n, v) => `${n} foi ao bolso dos outros ${vezes(v)}. Guardem as carteiras!`, eu: (v) => `Foste ao bolso dos outros ${vezes(v)}` },
+  reviravolta: { nome: 'Maior reviravolta', f: (n, v) => { const [a, b] = String(v).split('|'); return `${n} esteve em ${a}.º e acabou em ${b}.º. Nunca se deita foguetes antes da festa!`; }, eu: (v) => { const [a, b] = String(v).split('|'); return `De ${a}.º para ${b}.º`; } },
+};
+const premioDe = (i) => { const p = sala?.estado?.premios?.[i]; return PREMIO[p] ? p : ['faqueiro', 'galo', 'porco'][i]; };
+const consoloDe = (id) => { const c = sala?.estado?.consolo?.[id]; return PREMIO[c] ? c : null; };
+const titulosFim = () => (sala?.fase === 'fim' && sala.estado?.titulos || []).filter((x) => TITULOS[x.t] && jogadores.some((j) => j.id === x.id));
 
 const params = new URLSearchParams(location.search);
 let modo = params.has('tv') ? 'tv' : params.has('sala') ? 'jogador' : 'inicio';
@@ -101,7 +119,6 @@ function figura(cor, alt = 64, cls = '', pose = '') {
 }
 // Emblemas das rondas (os que ainda não existem não aparecem)
 const EMBLEMAS = new Set(Object.keys(TIPOS));
-const PREMIO_IMG = ['faqueiro', 'galo', 'porco'];
 const emblema = (tipo, cls = '') => EMBLEMAS.has(tipo) ? `<img class="emblema ${cls}" src="img/ronda-${tipo.replace(/_/g, '-')}.webp" alt="" draggable="false">` : '';
 // Campainha de concurso: cúpula na cor do jogador, aro escuro e base amarela
 function campainha(txt, sub, cor, { tag = 'button', attrs = '', estado = '' } = {}) {
@@ -566,11 +583,19 @@ function marcarVisto() {
 }
 const visto = () => performance.now() - (local.vistoEm ?? performance.now());
 
+// O telemóvel de quem ganhou um título mostra-o ao mesmo tempo que a TV
+function tituloAgendar() {
+  const i = titulosFim().findIndex((x) => x.id === eu); const chave = `${code}:${sala.seq}`;
+  if (i < 0 || local.tituloAg === chave) return;
+  local.tituloAg = chave;
+  const falta = temposFim()[4 + i] - visto();
+  if (falta > 0) setTimeout(() => { if (sala?.fase !== 'fim') return; render(true); navigator.vibrate?.(60); festa(...centroDe('.titulo-tel'), 40); }, falta + 40);
+}
 // Volta a desenhar quando chega a próxima hora marcada (abre, fecha, a roda para…)
 function agendarTransicoes() {
   if (!sala) return;
   const e = sala.estado || {};
-  if (sala.fase === 'fim') { const falta = temposFim()[Math.min(2, Math.max(0, posicaoMinha()))] - visto(); if (modo === 'jogador' && falta > 0) agendar(falta); return; }
+  if (sala.fase === 'fim') { const falta = temposFim()[Math.min(2, Math.max(0, posicaoMinha()))] - visto(); if (modo === 'jogador') { tituloAgendar(); if (falta > 0) agendar(falta); } return; }
   if (sala.fase !== 'pergunta' && sala.fase !== 'minijogo') return;
   const t = agora();
   const prox = [sala.abre_em, sala.fecha_em, e.pergunta_em, e.ver_ate].filter((x) => x > t);
@@ -583,12 +608,14 @@ const pontosDe = (j) => j.pontos;
 function temposFim() {
   const n = jogadores.length;
   const antigo = agora() - Date.parse(sala?.updated_at) > 90000; // quem abre a página muito depois já não espera
-  if (antigo) return [0, 0, 0, 0];
-  const t = [0, 0, 0, 0]; let k = 1800;
+  if (antigo) return [0, 0, 0, 0, 0, 0, 0];
+  const t = [0, 0, 0, 0, Infinity, Infinity, Infinity]; let k = 1800;
   if (n >= 3) { t[2] = k; k += 4300; }
   if (n >= 2) { t[1] = k; k += 4300; }
   t[3] = k; // rufo
   t[0] = k + 2800;
+  const nt = titulosFim().length;
+  if (nt) { t[4] = t[0] + 8000; if (nt > 1) t[5] = t[4] + 6000; t[6] = (nt > 1 ? t[5] : t[4]) + 6000; }
   return t;
 }
 // Lugar com empates: quem tem os mesmos pontos fica no mesmo lugar
@@ -1008,6 +1035,9 @@ function tvJogo() {
 
 function etapaFim() {
   const d = visto(); const T = temposFim(); const n = jogadores.length;
+  if (d >= T[6]) return 'fica';
+  if (d >= T[5]) return 't1';
+  if (d >= T[4]) return 't0';
   if (d >= T[0]) return 'l0';
   if (d >= T[3]) return 'rufo';
   if (n >= 2 && d >= T[1]) return 'l1';
@@ -1017,27 +1047,34 @@ function etapaFim() {
 function cenaFim(etapa) {
   const ord = ordenar(jogadores);
   const nome = (i) => ord[i]?.nome || '';
-  if (etapa === 'l0') return { titulo: `${nome(0)} ganhou!`, frase: `Palmas para ${nome(0)}! Leva ${PREMIOS[0]} e a fama até ao próximo arraial.`, pose: 'festa', voz: `${nome(0)}! Parabéns! Leva ${PREMIOS[0]}!` };
+  if (etapa === 't0' || etapa === 't1') {
+    const x = titulosFim()[Number(etapa[1])]; const T = TITULOS[x.t]; const n = nomeDe(x.id);
+    return { titulo: `${T.nome}: ${n}`, frase: T.f(n, x.v), pose: etapa === 't0' ? 'aponta' : 'festa', voz: `Prémio especial. ${T.nome}! ${T.f(n, x.v)}` };
+  }
+  if (etapa === 'fica') return { titulo: `${nome(0)} ganhou!`, frase: 'E pronto, está tudo entregue. Quem quer a desforra?', pose: 'fala', voz: '' };
+  if (etapa === 'l0') return { titulo: `${nome(0)} ganhou!`, frase: `Palmas para ${nome(0)}! Leva ${PREMIO[premioDe(0)]} e a fama até ao próximo arraial.`, pose: 'festa', voz: `${nome(0)}! Parabéns! Leva ${PREMIO[premioDe(0)]}!` };
   if (etapa === 'rufo') return { titulo: 'E o 1.º lugar é…', frase: 'Rufem os tambores…', pose: 'espanto', voz: 'E quem ganhou o arraial foi…' };
-  if (etapa === 'l1') return { titulo: `2.º lugar: ${nome(1)}`, frase: `${nome(1)} leva ${PREMIOS[1]}. Foi por um triz!`, pose: 'aponta', voz: `Em segundo lugar, ${nome(1)}! Leva ${PREMIOS[1]}.` };
-  if (etapa === 'l2') return { titulo: `3.º lugar: ${nome(2)}`, frase: `${nome(2)} leva ${PREMIOS[2]}. Já não vai de mãos a abanar.`, pose: 'aponta', voz: `Em terceiro lugar, ${nome(2)}! Leva ${PREMIOS[2]}.` };
+  if (etapa === 'l1') return { titulo: `2.º lugar: ${nome(1)}`, frase: `${nome(1)} leva ${PREMIO[premioDe(1)]}. Foi por um triz!`, pose: 'aponta', voz: `Em segundo lugar, ${nome(1)}! Leva ${PREMIO[premioDe(1)]}.` };
+  if (etapa === 'l2') return { titulo: `3.º lugar: ${nome(2)}`, frase: `${nome(2)} leva ${PREMIO[premioDe(2)]}. Já não vai de mãos a abanar.`, pose: 'aponta', voz: `Em terceiro lugar, ${nome(2)}! Leva ${PREMIO[premioDe(2)]}.` };
   return { titulo: 'Os prémios da quermesse', frase: 'Chegou a hora! Quem leva o quê?', pose: 'fala', voz: 'E agora, os prémios da quermesse!' };
 }
+const depoisDoVencedor = (etapa) => ['l0', 't0', 't1', 'fica'].includes(etapa);
 function tvFim() {
   const ord = ordenar(jogadores);
   const final = ord.some((j) => j.altura != null);
   const etapa = etapaFim(); const c = cenaFim(etapa); const d = visto(); const T = temposFim();
   const marca = (j) => (final ? (j.altura > 0 ? Math.round(j.altura) + ' m no mastro' : 'caiu do mastro') : j.pontos + ' pontos');
   const lugar = (i) => ord[i] ? `<div class="lugar-p p${i} ${d >= T[i] ? 'revelado' : ''}" data-lugar="${i}">
-      <div class="fig-p">${figura(ord[i].cor, '100%', '', 'feliz')}<img class="premio-p" src="img/premio-${PREMIO_IMG[i]}.webp" alt="${PREMIOS[i]}" draggable="false"></div>
+      <div class="fig-p">${figura(ord[i].cor, '100%', '', 'feliz')}<img class="premio-p" src="img/premio-${premioDe(i)}.webp" alt="${PREMIO[premioDe(i)]}" draggable="false"></div>
       <div class="placa"><b>${i + 1}.º</b><span class="nome">${esc(ord[i].nome)}</span><small>${marca(ord[i])}</small></div></div>` : '';
   app.innerHTML = `<div class="tv">
-    <div class="fim-tv" data-etapa="${etapa}"><div class="raios" aria-hidden="true"></div>
+    <div class="fim-tv" data-etapa="${depoisDoVencedor(etapa) ? 'l0' : etapa}"><div class="raios" aria-hidden="true"></div>
       <h2 class="vencedor" id="fim-titulo">${esc(c.titulo)}</h2>
       <div class="fim-galo"><div class="balao" id="galo-frase">${esc(c.frase)}</div>${galo(c.pose)}</div>
       <div class="palco-podio"><img class="podio-img" src="img/podio.webp" alt="" draggable="false">${[1, 2, 0].map(lugar).join('')}</div>
-      <div class="fim-dir">${ord.length > 3 ? `<div class="cartao resto"><span class="rotulo">Também deram luta</span>${ord.slice(3).map((j, i) => `<div class="linha-ordem">${avatar(j.cor, 'calc(2.6 * var(--u))')}<span class="nome">${i + 4}.º ${esc(j.nome)}</span></div>`).join('')}</div>` : ''}
-        <button class="botao-tv outra ${etapa === 'l0' ? '' : 'escondido'}" data-acao="outra">Jogar outra vez</button></div>
+      <div class="fim-dir">${ord.length > 3 ? `<div class="cartao resto"><span class="rotulo">Também deram luta</span>${ord.slice(3).map((j, i) => `<div class="linha-ordem">${avatar(j.cor, 'calc(2.6 * var(--u))')}<span class="nome">${i + 4}.º ${esc(j.nome)}${consoloDe(j.id) ? `<small>${PREMIO[consoloDe(j.id)]}</small>` : ''}</span>${consoloDe(j.id) ? `<img class="consolo-i" src="img/premio-${consoloDe(j.id)}.webp" alt="">` : ''}</div>`).join('')}</div>` : ''}
+        ${titulosFim().map((x, i) => { const j = jogadores.find((o) => o.id === x.id); return `<div class="cartao titulo-p ${d >= T[4 + i] ? 'revelado' : ''}" data-titulo="${i}"><img src="img/titulo-${x.t}.webp" alt="" draggable="false"><div><span class="rotulo">${TITULOS[x.t].nome}</span><b>${avatar(j.cor, 'calc(2.4 * var(--u))')}<span class="nome">${esc(j.nome)}</span></b></div></div>`; }).join('')}
+        <button class="botao-tv outra ${depoisDoVencedor(etapa) ? '' : 'escondido'}" data-acao="outra">Jogar outra vez</button></div>
     </div></div>`;
 }
 // Corre a cada 100 ms: revela os lugares na sua hora, com som, voz e festa
@@ -1046,19 +1083,21 @@ function atualizarFim() {
   if (!palco) return;
   const etapa = etapaFim(); const T = temposFim(); const d = visto();
   document.querySelectorAll('[data-lugar]').forEach((el) => el.classList.toggle('revelado', d >= T[Number(el.dataset.lugar)]));
+  document.querySelectorAll('[data-titulo]').forEach((el) => el.classList.toggle('revelado', d >= T[4 + Number(el.dataset.titulo)]));
   const k = `${sala.seq}:${etapa}`;
   if (local.fimEtapa === k) return;
   const primeira = !String(local.fimEtapa || '').startsWith(`${sala.seq}:`);
   local.fimEtapa = k;
   const c = cenaFim(etapa);
-  palco.dataset.etapa = etapa;
+  palco.dataset.etapa = depoisDoVencedor(etapa) ? 'l0' : etapa;
   const titulo = document.getElementById('fim-titulo'); const frase = document.getElementById('galo-frase'); const im = palco.querySelector('.galo-img');
   if (titulo) { titulo.textContent = c.titulo; titulo.classList.remove('bate'); void titulo.offsetWidth; titulo.classList.add('bate'); }
   if (frase) frase.textContent = c.frase;
   if (im) { im.dataset.pose = c.pose; im.src = `img/galo-${c.pose}.webp`; }
-  palco.querySelector('.outra')?.classList.toggle('escondido', etapa !== 'l0');
-  if (primeira && etapa === 'l0') return; // página aberta já no fim
-  if (opcaoTV('carrega.voz', true)) falar(c.voz);
+  palco.querySelector('.outra')?.classList.toggle('escondido', !depoisDoVencedor(etapa));
+  if (primeira && depoisDoVencedor(etapa)) return; // página aberta já no fim
+  if (c.voz && opcaoTV('carrega.voz', true)) falar(c.voz);
+  if (etapa === 't0' || etapa === 't1') { tocarSom(3); setTimeout(() => festa(...centroDe(`[data-titulo="${etapa[1]}"]`), 70), 300); }
   if (etapa === 'l1' || etapa === 'l2') { tocarSom(3); setTimeout(() => festa(...centroDe(`.p${etapa[1]} .fig-p`), 60), 350); }
   if (etapa === 'rufo') rufo(T[0] - T[3]);
   if (etapa === 'l0') { fanfarra(); setTimeout(() => festa(...centroDe('.p0 .fig-p'), 160, 1.3), 300); fogoDeArtificio(12000); }
@@ -1481,7 +1520,8 @@ function renderTel() {
     const pos = posicaoMinha() + 1;
     if (fimPorRevelar()) corpo = `<div class="palco">${figura(me.cor, 'min(230px, 30dvh)', 'danca')}<h2>Olha para a TV!</h2><p>O Galo está a entregar os prémios. Será que levas alguma coisa?</p></div>`;
     else corpo = `<div class="palco">${reacao(me, pos <= 3 ? 'feliz' : 'normal')}<div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
-      <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIOS[pos - 1]}` : ''}</p>${pos <= 3 ? `<img class="premio-img tel-premio" src="img/premio-${PREMIO_IMG[pos - 1]}.webp" alt="">` : ''}</div>${comandoTel()}`;
+      <p>${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIO[premioDe(pos - 1)]}` : consoloDe(eu) ? ` · mas levas ${PREMIO[consoloDe(eu)]}` : ''}</p>${pos <= 3 || consoloDe(eu) ? `<img class="premio-img tel-premio" src="img/premio-${pos <= 3 ? premioDe(pos - 1) : consoloDe(eu)}.webp" alt="">` : ''}
+      ${titulosFim().map((x, i) => (x.id === eu && visto() >= temposFim()[4 + i] ? `<div class="titulo-tel"><img src="img/titulo-${x.t}.webp" alt=""><div><span class="rotulo">Prémio especial</span><b>${TITULOS[x.t].nome}</b><span>${TITULOS[x.t].eu(x.v)}</span></div></div>` : '')).join('')}</div>${comandoTel()}`;
     if (souChefe() && !(visto() > temposFim()[0])) agendar(temposFim()[0] - visto() + 50);
   } else if (e.tipo === 'minijogo') {
     corpo = telMinijogo(me) + comandoTel();

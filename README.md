@@ -32,6 +32,12 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 - O ✕ no fundo do telemóvel abre as saídas: qualquer pessoa pode sair da sala; quem tem o comando pode também acabar já com pódio ou voltar ao início. Na TV, as mesmas opções aparecem na pausa.
 - Se a TV se desligar a meio, o telemóvel avisa em vez de ficar preso no «Tempo esgotado».
 
+## Prémios
+
+- No fim são sorteados três prémios, um por cada lugar do pódio (quatro possíveis para cada). A mesma TV não repete os da partida anterior.
+- Do 4.º lugar para baixo há um prémio de consolação, diferente para cada pessoa.
+- O Galo entrega até dois títulos especiais, tirados do que aconteceu mesmo na partida: dedo mais rápido, maior azar, minijogos, mãos queimadas, mão mais leve e maior reviravolta. Vão de preferência para quem ficou fora do pódio.
+
 ## Conteúdo
 
 - 847 perguntas: 572 de quatro opções em 11 temas, 68 de números (A Olho), 52 de ordenar (Procissão), 121 músicas e 34 desenhos. Cada uma tem um nível: 1 fácil, 2 média, 3 difícil.

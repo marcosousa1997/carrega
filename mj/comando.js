@@ -1,6 +1,6 @@
 // Comandos dos minijogos no telemóvel: uma peça própria para cada jogo, sempre com o mesmo esqueleto (mostrador, cena, comando, dica).
 // Tudo o que mexe aqui é imediato e só do telemóvel; quem manda no jogo é a TV.
-import { desenhaPetisco, faca, meio } from './petiscos.js?v=30';
+import { desenhaPetisco, faca, meio } from './petiscos.js?v=31';
 
 const GIRO = 3.1; // voltas do carrinho, igual a regras.js
 const IMG = {}; const img = (n) => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `img/${n}.webp`; } return IMG[n]; };
