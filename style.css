@@ -47,8 +47,7 @@ input { font: inherit; }
 .opcao.certa { border-color: var(--verde); }
 .opcao.apagada { opacity: .3; }
 .cartao { background: var(--cartao); border-radius: calc(1.3 * var(--u)); padding: calc(1.2 * var(--u)) calc(1.3 * var(--u)); display: flex; flex-direction: column; gap: calc(.8 * var(--u)); }
-.galo { display: flex; align-items: flex-end; gap: calc(.8 * var(--u)); }
-.galo svg { width: calc(5.5 * var(--u)); height: calc(5.5 * var(--u)); flex: none; min-width: 56px; min-height: 56px; }
+.apres { display: flex; align-items: center; gap: calc(.8 * var(--u)); }
 .balao { background: var(--texto); color: var(--noite); border-radius: 1em 1em 1em .25em; padding: .8em 1em; font-weight: 600; line-height: 1.3; }
 .rotulo { font-size: .8em; font-weight: 600; letter-spacing: .08em; color: var(--suave); text-transform: uppercase; }
 .linha-ordem { display: flex; align-items: center; gap: calc(.8 * var(--u)); }
@@ -183,13 +182,10 @@ input { font: inherit; }
   @keyframes abana { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
   @keyframes luz { from { opacity: .45; } to { opacity: 1; } }
 
-  /* O Galo respira, mexe o bico quando fala e o balão aparece com um salto */
-  .galo svg { transform-origin: 50% 100%; animation: respira 2.6s ease-in-out infinite; }
+  /* O apresentador respira, anima-se quando fala e o balão aparece com um salto */
   @keyframes respira { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .97) translateY(1px); } }
-  .galo-fala .galo .bico { transform-box: fill-box; transform-origin: 100% 50%; animation: bico .16s ease-in-out infinite alternate; }
-  @keyframes bico { to { transform: scaleY(1.7) rotate(-8deg); } }
-  .entra .galo svg { animation: galo-salta .7s cubic-bezier(.3,1.8,.5,1), respira 2.6s ease-in-out .7s infinite; }
-  @keyframes galo-salta { 0% { transform: translateY(0); } 35% { transform: translateY(-18%) rotate(-6deg); } 70% { transform: translateY(0) scale(1.08, .92); } }
+  @keyframes fala { 0%, 100% { transform: rotate(-1.4deg); } 30% { transform: scale(.985, 1.025) rotate(.6deg); } 60% { transform: rotate(1.6deg) translateY(-1%); } }
+  @keyframes apres-salta { 0% { transform: translateY(0); } 35% { transform: translateY(-18%) rotate(-6deg); } 70% { transform: translateY(0) scale(1.08, .92); } }
   .entra .balao { animation: balao .45s cubic-bezier(.2,1.5,.4,1) both; animation-delay: .15s; transform-origin: 0 100%; }
   @keyframes balao { from { opacity: 0; transform: scale(.6); } }
 
@@ -277,21 +273,23 @@ input { font: inherit; }
 .medalha { width: 1.9em; height: 1.9em; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--titulo); font-weight: 800; color: var(--noite); }
 .medalha.m1 { background: #FFD45A; } .medalha.m2 { background: #D9DCEF; } .medalha.m3 { background: #E0A774; } .medalha.m0 { background: transparent; }
 
-/* ---------- Galo ilustrado ---------- */
-.galo .galo-img { height: calc(7.5 * var(--u)); min-height: 70px; width: auto; flex: none; transform-origin: 50% 100%; -webkit-user-drag: none; }
-.ecra-centro .galo .galo-img { height: calc(11 * var(--u)); min-height: 96px; }
-.lobby .galo .galo-img { height: calc(8.5 * var(--u)); }
-.galo-inicio { height: 150px; }
-.galo-inicio.pequeno { height: 110px; }
-.galo-inicio .galo-img { height: 100%; width: auto; }
-.inicio .galo-inicio { margin-top: 8px; }
+/* ---------- O apresentador ---------- */
+.apres .apres-img { height: calc(7.5 * var(--u)); min-height: 70px; width: auto; flex: none; transform-origin: 50% 100%; -webkit-user-drag: none; }
+.ecra-centro .apres .apres-img { height: calc(11 * var(--u)); min-height: 96px; }
+.lobby .apres .apres-img { height: calc(8.5 * var(--u)); }
+.escolhido { display: flex; align-items: center; justify-content: center; gap: 14px; text-align: left; width: 100%; }
+.escolhido-fig { height: 136px; width: 108px; flex: none; display: flex; justify-content: center; }
+.escolhido-fig .cab-corpo { max-width: none; transform-origin: 50% 100%; }
+.escolhido h2 { margin: 0 0 6px; text-align: left; }
+.escolhido b { font-family: var(--titulo); font-size: 19px; line-height: 1.2; color: var(--amarelo); }
+@media (max-height: 640px) { .escolhido-fig { height: 104px; width: 84px; } }
 @media (prefers-reduced-motion: no-preference) {
-  .galo .galo-img, .galo-inicio .galo-img { animation: respira 2.6s ease-in-out infinite; }
-  .entra .galo .galo-img { animation: galo-salta .7s cubic-bezier(.3,1.8,.5,1), respira 2.6s ease-in-out .7s infinite; }
-  .galo-inicio .galo-img { transform-origin: 50% 100%; }
+  .apres .apres-img { animation: respira 2.6s ease-in-out infinite; }
+  .escolhido .cab-corpo { animation: apres-salta .5s cubic-bezier(.3,1.8,.5,1); }
+  .entra .apres .apres-img { animation: apres-salta .7s cubic-bezier(.3,1.8,.5,1), respira 2.6s ease-in-out .7s infinite; }
 }
 
-/* ---------- Cabeçudos ilustrados ---------- */
+/* ---------- As personagens ---------- */
 .av.av-img { align-items: flex-end; box-shadow: inset 0 0 0 2px rgba(22, 19, 58, .35); }
 .av.av-img img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
 .cab-corpo { width: auto; display: block; -webkit-user-drag: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .35)); }
@@ -381,11 +379,11 @@ img.sard { width: 120px; }
 .linha-ordem .pos { width: 1.8em; }
 .dono-sardinha { display: flex; align-items: center; justify-content: center; gap: calc(.6 * var(--u)); }
 .tv .dono-sardinha img.sard { width: calc(8 * var(--u)); min-width: 0; margin: 0; }
-/* O Galo está em palco, com o balão por cima */
-.galo-palco { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(1.1 * var(--u)); }
-.galo-palco .balao { position: relative; font-size: calc(1.65 * var(--u)); border-radius: calc(1.2 * var(--u)); text-align: center; max-width: 100%; text-wrap: balance; flex: none; }
-.galo-palco .balao::after, .fim-galo .balao::after { content: ''; position: absolute; left: 50%; bottom: calc(-.95 * var(--u)); margin-left: calc(-1 * var(--u)); border: calc(1 * var(--u)) solid transparent; border-top-color: var(--texto); border-bottom: 0; }
-.galo-palco .galo-img { flex: 0 1 calc(17 * var(--u)); min-height: calc(7 * var(--u)); height: calc(17 * var(--u)); width: auto; max-width: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 calc(.4 * var(--u)) calc(.5 * var(--u)) rgba(0, 0, 0, .4)); }
+/* O apresentador está em palco, com o balão por cima */
+.apres-palco { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(1.1 * var(--u)); }
+.apres-palco .balao { position: relative; font-size: calc(1.65 * var(--u)); border-radius: calc(1.2 * var(--u)); text-align: center; max-width: 100%; text-wrap: balance; flex: none; }
+.apres-palco .balao::after, .fim-apres .balao::after { content: ''; position: absolute; left: 50%; bottom: calc(-.95 * var(--u)); margin-left: calc(-1 * var(--u)); border: calc(1 * var(--u)) solid transparent; border-top-color: var(--texto); border-bottom: 0; }
+.apres-palco .apres-img { flex: 0 1 calc(20 * var(--u)); min-height: calc(7 * var(--u)); height: calc(20 * var(--u)); width: auto; max-width: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 calc(.4 * var(--u)) calc(.5 * var(--u)) rgba(0, 0, 0, .4)); }
 
 /* Jogadores, do primeiro para o último */
 .jogadores { gap: calc(.9 * var(--u)); }
@@ -413,28 +411,28 @@ img.sard { width: 120px; }
 .tv .ecra-centro h2 { font-size: calc(6 * var(--u)); }
 .tv .ecra-centro.intro { gap: calc(1 * var(--u)); position: relative; }
 .tv .emblema.grande { width: calc(16.5 * var(--u)); height: calc(16.5 * var(--u)); margin: calc(-1.2 * var(--u)) 0 calc(-.6 * var(--u)); }
-.tv .ecra-centro .galo .galo-img { height: calc(13 * var(--u)); }
+.tv .ecra-centro .apres .apres-img { height: calc(13 * var(--u)); }
 .tv .ecra-centro .balao { font-size: calc(1.8 * var(--u)); max-width: calc(56 * var(--u)); border-radius: calc(1.3 * var(--u)) calc(1.3 * var(--u)) calc(1.3 * var(--u)) calc(.3 * var(--u)); text-wrap: balance; }
 .contagem { position: absolute; right: 0; bottom: 0; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--amarelo); color: var(--noite); font-family: var(--titulo); font-weight: 800; font-size: calc(5 * var(--u)); line-height: 1.5; text-align: center; }
 .contagem:empty { visibility: hidden; }
 
 /* Mastros */
-.mastros { --fig: calc(6 * var(--u)); }
+.mastros { --fig: calc(8 * var(--u)); }
 .mastro { font-size: calc(1.4 * var(--u)); }
 .mastro .pau { height: calc(13.5 * var(--u)); min-height: 0; }
 .mastro .pau::before { width: calc(1 * var(--u)); margin-left: calc(-.5 * var(--u)); }
 .mastro .quem { transform: translateX(-50%); }
 
-/* Lobby: os cabeçudos em desfile */
+/* Lobby: as personagens em desfile */
 .lobby { grid-template-columns: calc(27 * var(--u)) minmax(0, 1fr); gap: calc(3 * var(--u)); }
 .lobby-qr { display: flex; flex-direction: column; align-items: center; gap: calc(1.2 * var(--u)); text-align: center; }
 .lobby .qr { width: calc(23 * var(--u)); padding: calc(.9 * var(--u)); }
 .lobby .codigo-grande { font-size: calc(6.4 * var(--u)); margin-right: -.14em; }
 .lobby-link { font-size: calc(1.35 * var(--u)); line-height: 1.45; word-break: break-all; }
 .lobby-dir { display: flex; flex-direction: column; gap: calc(1.1 * var(--u)); min-width: 0; }
-.tv .lobby .galo .galo-img { height: calc(9 * var(--u)); }
+.tv .lobby .apres .apres-img { height: calc(12.5 * var(--u)); }
 .lobby .balao { font-size: calc(1.9 * var(--u)); border-radius: calc(1.3 * var(--u)) calc(1.3 * var(--u)) calc(1.3 * var(--u)) calc(.3 * var(--u)); }
-.desfile { --fig: calc(12.5 * var(--u)); display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: calc(.3 * var(--u)); align-items: end; background: linear-gradient(transparent 60%, rgba(46, 42, 102, .75) 60%, rgba(46, 42, 102, .35)); border-radius: calc(1.2 * var(--u)); padding: 0 calc(.6 * var(--u)) calc(.5 * var(--u)); height: calc(15.6 * var(--u)); }
+.desfile { --fig: calc(13.6 * var(--u)); display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: calc(.3 * var(--u)); align-items: end; background: linear-gradient(transparent 60%, rgba(46, 42, 102, .75) 60%, rgba(46, 42, 102, .35)); border-radius: calc(1.2 * var(--u)); padding: 0 calc(.6 * var(--u)) calc(.5 * var(--u)); height: calc(16.6 * var(--u)); }
 .vaga { display: flex; flex-direction: column; align-items: center; gap: calc(.3 * var(--u)); min-width: 0; padding-bottom: calc(1.9 * var(--u)); }
 .vaga.cheia { padding-bottom: 0; }
 .vaga .cab-corpo { max-width: none; }
@@ -469,9 +467,9 @@ img.sard { width: 120px; }
 /* Entrega dos prémios */
 .fim-tv { flex: 1; min-height: 0; position: relative; isolation: isolate; display: grid; grid-template-columns: calc(21 * var(--u)) 1fr calc(21 * var(--u)); grid-template-rows: auto minmax(0, 1fr); gap: 0 calc(1 * var(--u)); }
 .fim-tv .vencedor { grid-column: 1 / -1; font-family: var(--titulo); font-weight: 800; font-size: calc(5.4 * var(--u)); line-height: 1.05; margin: 0; text-align: center; text-shadow: 0 calc(.3 * var(--u)) 0 rgba(22, 19, 58, .7); }
-.fim-galo { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(1.1 * var(--u)); min-height: 0; }
-.fim-galo .balao { position: relative; font-size: calc(1.7 * var(--u)); border-radius: calc(1.2 * var(--u)); text-align: center; text-wrap: balance; }
-.fim-galo .galo-img { height: calc(21 * var(--u)); width: auto; max-width: 100%; object-fit: contain; object-position: 50% 100%; }
+.fim-apres { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(1.1 * var(--u)); min-height: 0; }
+.fim-apres .balao { position: relative; font-size: calc(1.7 * var(--u)); border-radius: calc(1.2 * var(--u)); text-align: center; text-wrap: balance; }
+.fim-apres .apres-img { height: calc(21 * var(--u)); width: auto; max-width: 100%; object-fit: contain; object-position: 50% 100%; }
 .fim-dir { display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: calc(1 * var(--u)); min-height: 0; }
 .fim-dir .resto { width: 100%; }
 .escondido { visibility: hidden; }
@@ -500,8 +498,8 @@ img.sard { width: 120px; }
   .cab-corpo.danca { animation: danca 1.6s ease-in-out infinite; }
   .vaga.cheia .cab-corpo { animation: danca 1.7s ease-in-out calc(var(--i) * -.31s) infinite; }
   .vaga.novo { animation: chega .7s cubic-bezier(.2, 1.6, .4, 1) both; }
-  .galo-palco .galo-img, .fim-galo .galo-img { transform-origin: 50% 100%; animation: respira 2.6s ease-in-out infinite; }
-  .entra .galo-palco .galo-img { animation: galo-salta .7s cubic-bezier(.3, 1.8, .5, 1), respira 2.6s ease-in-out .7s infinite; }
+  .apres-palco .apres-img, .fim-apres .apres-img { transform-origin: 50% 100%; animation: respira 2.6s ease-in-out infinite; }
+  .entra .apres-palco .apres-img { animation: apres-salta .7s cubic-bezier(.3, 1.8, .5, 1), respira 2.6s ease-in-out .7s infinite; }
   .pausa-bifana { animation: danca 2.2s ease-in-out infinite; }
 }
 
@@ -535,6 +533,10 @@ img.sard { width: 120px; }
 .painel-chefe .fila button.ativa { border-color: var(--amarelo); color: var(--amarelo); }
 .ligacao { background: none; color: var(--suave); text-decoration: underline; text-underline-offset: 3px; min-height: 36px; font-size: 15px; }
 @media (prefers-reduced-motion: no-preference) {
+  .apres-fala .apres .apres-img, .apres-fala .apres-palco .apres-img, .apres-fala .fim-apres .apres-img { animation: fala .52s ease-in-out infinite; }
+  .reacao.surpresa .cab-corpo { animation: susto .5s cubic-bezier(.2, 1.8, .4, 1) both; }
+  @keyframes susto { 0% { transform: scale(1.12, .84); } 45% { transform: translateY(-14px) scale(.94, 1.08); } }
+  .reacao.vitoria .cab-corpo { animation: pula .46s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
   .reacao.feliz .cab-corpo { animation: pula .62s cubic-bezier(.3, 0, .5, 1) infinite alternate; }
   @keyframes pula { from { transform: scale(1.05, .94); } to { transform: translateY(-16px) scale(.97, 1.04) rotate(3deg); } }
   .reacao.triste .cab-corpo { animation: triste 2.4s ease-in-out infinite; }
@@ -803,7 +805,7 @@ img.sard { width: 120px; }
 
 /* Cortina de teatro na entrega dos prémios */
 .fim-tv .vencedor { margin-top: calc(4.2 * var(--u)); z-index: 5; position: relative; }
-.fim-galo { grid-column: 1; grid-row: 2; z-index: 4; }
+.fim-apres { grid-column: 1; grid-row: 2; z-index: 4; }
 .palco-podio { grid-column: 2; grid-row: 2; }
 .fim-dir { grid-column: 3; grid-row: 2; z-index: 2; }
 .ct { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; overflow: hidden; pointer-events: none; }
@@ -900,3 +902,4 @@ img.sard { width: 120px; }
   .tel .palco .suspense { animation: pg-surge .5s cubic-bezier(.2, 1.6, .4, 1) 1.7s both !important; }
 }
 @media (max-height: 600px) { .tel .aula-tel .emblema { display: none; } .aula-tel > p { font-size: 14px; } .passos-tel li { padding: 7px 12px; } }
+@media (max-height: 580px) { .tel { --fig-tel: 14dvh; } }
