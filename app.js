@@ -1,9 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=36';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=36';
+import * as voz from './voz.js?v=37';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=37';
 
-const VERSAO = 36;
+const VERSAO = 37;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -310,7 +310,7 @@ async function recarregar(forcar = false) {
   if (forcar || !local.carregado || assinatura() !== velha) { local.carregado = true; render(); }
 }
 
-const CAMPOS_SALA = ['fase', 'duracao', 'plano', 'ronda', 'pergunta_n', 'seq', 'pergunta', 'abre_em', 'fecha_em', 'estado', 'minijogos', 'distancia', 'chefe', 'pausa'];
+const CAMPOS_SALA = ['fase', 'duracao', 'plano', 'ronda', 'pergunta_n', 'seq', 'pergunta', 'abre_em', 'fecha_em', 'estado', 'minijogos', 'distancia', 'chefe', 'pausa', 'nivel'];
 const CAMPOS_JOG = ['id', 'nome', 'cor', 'pontos', 'altura', 'som', 'ausente'];
 const assinatura = () => JSON.stringify([sala && CAMPOS_SALA.map((k) => sala[k] ?? null), jogadores.map((j) => CAMPOS_JOG.map((k) => j[k] ?? null))]);
 
@@ -912,12 +912,12 @@ function tvLobby() {
         <div class="definicoes">
           <span class="rotulo">Duração</span>
           <div class="duracoes">${[['curta', 'Curta · 5 rondas'], ['normal', 'Normal · 8'], ['longa', 'Longa · 11']].map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}</div>
-          <span class="rotulo">Barracas</span>
-          <div class="duracoes"><button data-acao="minijogos" data-v="1" class="${sala.minijogos !== false ? 'ativa' : ''}">Com minijogos</button><button data-acao="minijogos" data-v="0" class="${sala.minijogos === false ? 'ativa' : ''}">Sem minijogos</button></div>
+          ${sala.nivel ? `<span class="rotulo">Perguntas</span>
+          <div class="duracoes">${[['facil', 'Fáceis'], ['normal', 'Normais'], ['dificil', 'Difíceis']].map(([k, t]) => `<button data-acao="nivel" data-v="${k}" class="${sala.nivel === k ? 'ativa' : ''}">${t}</button>`).join('')}</div>` : ''}
           <span class="rotulo">Ecrã</span>
           <div class="duracoes"><button data-acao="opcao-tv" data-v="carrega.voz" class="${opcaoTV('carrega.voz', true) ? 'ativa' : ''}">Voz do apresentador</button><button data-acao="opcao-tv" data-v="carrega.musica" class="${opcaoTV('carrega.musica', true) ? 'ativa' : ''}">Música do arraial</button><button data-acao="opcao-tv" data-v="carrega.3d" class="${quer3D() ? 'ativa' : ''}">Minijogos 3D${palco?.ritmo && palco.modo === '3d' ? ` · ${palco.ritmo}/s` : ''}</button></div>
           <span class="rotulo">Extras</span>
-          <div class="duracoes"><button data-acao="casa-abrir">Perguntas da casa${local.casa ? ` (${local.casa.length})` : ''}</button><button data-acao="distancia" class="${sala.distancia ? 'ativa' : ''}">Jogar à distância</button></div>
+          <div class="duracoes"><button data-acao="minijogos" data-v="${sala.minijogos === false ? 1 : 0}" class="${sala.minijogos !== false ? 'ativa' : ''}">Minijogos</button><button data-acao="casa-abrir">Perguntas da casa${local.casa ? ` (${local.casa.length})` : ''}</button><button data-acao="distancia" class="${sala.distancia ? 'ativa' : ''}">Jogar à distância</button></div>
         </div>
         <div class="lobby-comecar"><button class="botao comecar" data-acao="comecar" ${n ? '' : 'disabled'}>Começar a festa</button>
           ${chefe ? `<span class="suave"><b>${esc(chefe.nome)}</b> também pode começar no telemóvel.</span>` : ''}</div>
@@ -2061,6 +2061,8 @@ app.addEventListener('click', async (ev) => {
       document.activeElement?.blur?.();
       await recarregarJogadores();
       render(true);
+    } else if (acao === 'nivel') {
+      await sb.rpc('cr_config_nivel', { p_code: code, p_nivel: b.dataset.v });
     } else if (acao === 'duracao') {
       await sb.rpc('cr_config', { p_code: code, p_duracao: b.dataset.v });
     } else if (acao === 'comecar' || acao === 'seguinte') {

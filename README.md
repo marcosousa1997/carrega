@@ -38,6 +38,10 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 - No fim de cada ronda o resultado também espera por **Próxima ronda**, no máximo 30 segundos. Dentro da ronda, as perguntas seguem sozinhas.
 - No Pau de Sebo quem acerta sobe sempre: 10 metros o mais rápido, 5 metros os outros. Quem erra ou não responde cai 25 metros.
 
+## Dificuldade das perguntas
+
+No lobby escolhe-se Fáceis, Normais ou Difíceis (`cr_salas.nivel`). Só muda as perguntas que saem: `cr_nivel` diz o nível pretendido e `cr_proxima` escolhe a mais próxima que ninguém na sala viu. As músicas e os desenhos são quase todos fáceis e pouco mudam.
+
 ## Voz do apresentador
 
 - São 250 falas gravadas (`voz/*.mp3`, com as durações em `voz/lista.json`), feitas em elevenlabs.io com a voz Carlos - Radio Narrator. Só a TV fala. `voz.js` põe-nas em fila e encadeia-as; `vozTick()` e `vozFim()` em `app.js` escolhem o que dizer.
