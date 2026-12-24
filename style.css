@@ -717,7 +717,7 @@ img.sard { width: 120px; }
 .cmd-salto { width: 60vw; }
 .cmd-salto i { position: absolute; left: 50%; bottom: -1dvh; width: 17dvh; height: 4.4dvh; margin-left: -8.5dvh; border-radius: 50%; background: radial-gradient(ellipse, rgba(20, 8, 4, .6), transparent 70%); }
 .cmd-salto img { position: absolute; left: 50%; bottom: 0; height: 22dvh; margin-left: -8dvh; width: 16dvh; object-fit: contain; object-position: bottom; will-change: transform; }
-.cmd-salto.fora img { filter: grayscale(.7) brightness(.55); }
+.cmd-salto.fora img { filter: grayscale(.45) brightness(.8); }
 @media (max-height: 640px) {
   .tel:has(.cmd) .rodape-tel:not(:has(.pausar)) { display: none; }
   .cmd-cena { height: 23dvh; } .cmd-tela { height: 25dvh; } .cmd .campainha { --bt: min(88vw, 33dvh); } .cmd-pedal { width: 33dvh; } .cmd-manipulo { width: 50dvh; } .cmd-pista { height: 53dvh; } .cmd-chao { width: 23dvh; } .cmd-fogo { height: 23dvh; }

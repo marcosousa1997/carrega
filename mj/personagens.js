@@ -35,7 +35,7 @@ function pele(tex, u) {
 }
 export function criar(n, h) {
   const raiz = new T.Group(); raiz.scale.setScalar(h); const u = { uPe: { value: 0 }, uOnda: { value: 0 }, uCurva: { value: 0 }, uGinga: { value: 0 } };
-  const b = { raiz, u, pronto: false, mat: null, cor: '#fff', expr: '', yaw: 0, estica: 0, vista: 'frente', espelho: 1, j: { ...REPOUSO }, fase: Math.random() * 6 };
+  const b = { nome: n, raiz, u, pronto: false, mat: null, cor: '#fff', expr: '', yaw: 0, estica: 0, vista: 'frente', espelho: 1, j: { ...REPOUSO }, fase: Math.random() * 6 };
   buscar(n).then(({ geo, tex }) => {
     b.geo = geo; b.mat = pele(tex, u); tingir(b, b.cor); b.corpo = new T.Mesh(geo.normal, b.mat); b.corpo.castShadow = true; b.corpo.customDepthMaterial = junta(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide, map: tex, alphaTest: 0.5 }), u); raiz.add(b.corpo); b.pronto = true; const e = b.expr; b.expr = ''; cara(b, e || 'normal'); b.estica = 0;
   }).catch((e) => { console.warn('Boneco', n, e); b.falhou = true; });
@@ -63,7 +63,7 @@ const MODOS = {
 };
 // Quem tem folha de costas e de perfil vira-se a sério: de frente, de lado (o esquerdo é o direito ao espelho) ou de costas.
 // Quem ainda não tem fica de frente e só roda um pouco para o lado para onde vai
-const VIRA = 0.46; const VISTAS = new Set(['parado', 'anda', 'corre', 'salta', 'lanca', 'conduz']);
+const VIRA = 0.46; const UM_LADO = new Set(['laranja']); /* a concertina não pode saltar de um lado para o outro */ const VISTAS = new Set(['parado', 'anda', 'corre', 'salta', 'lanca', 'conduz']);
 function vista(b, modo, yaw) {
   if (!b.geo.costas || !VISTAS.has(modo)) return 'frente';
   if (modo === 'corre' || modo === 'salta') return 'lado';
@@ -74,7 +74,7 @@ function vista(b, modo, yaw) {
 function pose(b, modo, yaw, f, expr) {
   const v = b.vista = vista(b, modo, yaw); const s = S(yaw);
   if (v === 'frente') return [expr, 1, VIRA * s, 1];
-  if (v === 'costas') return [modo === 'anda' ? 'costas-anda' : modo === 'lanca' && f > 0.35 ? 'costas-lanca' : 'costas', modo === 'anda' && S(f) < 0 ? -1 : 1, -VIRA * s, modo === 'anda' ? 0.35 : 1];
+  if (v === 'costas') { const passo = modo === 'anda' && S(f) < 0; const fixo = UM_LADO.has(b.nome); return [modo === 'anda' && !(passo && fixo) ? 'costas-anda' : modo === 'lanca' && f > 0.35 ? 'costas-lanca' : 'costas', passo && !fixo ? -1 : 1, -VIRA * s, modo === 'anda' ? 0.35 : 1]; }
   const l = s < 0 ? -1 : 1; if (modo === 'parado' || modo === 'conduz') return [expr, 1, VIRA * s, 1];
   return [modo === 'salta' ? 'salta' : 'corre', l, -VIRA * Math.cos(yaw) * l, 0.5];
 }

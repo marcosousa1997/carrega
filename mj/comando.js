@@ -11,7 +11,7 @@ const POSES = ['c', 'd', 'b', 'e', 't'];
 export const dedo = { t: -9999, preme: false, dir: 'c', dirT: 0, puxa: null, lanca: null, max: 150 };
 let carro = null; let ultimoG = ''; let chaoX = 0; let chaoY = 0; let antes = 0; let vivo = false; let ler = () => null;
 
-export function preparar(cab) { for (const n of [`botao-${cab}`, `manipulo-${cab}`, `carro-${cab}`, `disco-${cab}`, `cab-${cab}-feliz`, `cab-${cab}-triste`, 'botao-amarelo', 'botao-vermelho', 'pedal', 'foguete3d', 'tabua', 'faca3d', 'balcao']) img(n); }
+export function preparar(cab) { for (const n of [`botao-${cab}`, `manipulo-${cab}`, `carro-${cab}`, `disco-${cab}`, `cab-${cab}-feliz`, `cab-${cab}-triste`, `cab-${cab}-corre`, `cab-${cab}-salta`, 'botao-amarelo', 'botao-vermelho', 'pedal', 'foguete3d', 'tabua', 'faca3d', 'balcao']) img(n); }
 
 const CENA = {
   carrinhos: (p, c) => `<div class="cmd-cena cmd-chao" id="cmd-chao"><div class="cmd-carro" id="cmd-carro"><i></i><img src="img/carro-${c}.webp" alt=""></div><img class="cmd-cara" src="img/cab-${c}-cara.webp" alt=""></div>`,
@@ -19,7 +19,7 @@ const CENA = {
   grelha: () => `<div class="cmd-cena cmd-pedido"><div class="cmd-talao"><small>Pedido</small><b>5 iguais</b><span>${['sardinha', 'bifana', 'fartura', 'manjerico'].map((n) => `<img src="img/${n}.webp" alt="">`).join('')}</span></div></div>`,
   corte: (p) => (p.cego ? '' : '<canvas class="cmd-cena cmd-tela" id="cmd-corte"></canvas>'),
   foguete: (p) => `<div class="cmd-cena cmd-fog ${p.e || ''}" id="cmd-fog"><div class="cmd-fogo"><img src="img/foguete3d.webp" alt=""><i></i></div></div>`,
-  fogueira: (p, c) => `<div class="cmd-cena cmd-salto ${p.e || ''}"><i></i><img id="cmd-boneco" src="img/cab-${c}.webp" alt=""></div>`,
+  fogueira: (p, c) => `<div class="cmd-cena cmd-salto ${p.e || ''}"><i></i><img id="cmd-boneco" src="img/cab-${c}-${p.e === 'fora' ? 'triste' : 'corre'}.webp" alt=""></div>`,
   malha: () => '',
 };
 // u: { esc, cor, cab, campainha(txt, cor, classe), treino, nome, regra, gesto }
@@ -67,7 +67,7 @@ const VIVE = {
     } else { desenhaPetisco(g, k, X, Y, W); brilho(g, X, Y, W); lamina(g, X + (faca(k, z, p.fz ?? 0) - 0.5) * W, Y - W * 0.06, W); }
   },
   foguete(x) { const el = $('cmd-fog'); if (!el || x.p.off) return; const foi = desde() < (x.treino ? 1.3 : 1.6); if (el.classList.contains('foi') !== foi) el.classList.toggle('foi', foi); },
-  fogueira() { const el = $('cmd-boneco'); if (!el) return; const k = desde() / 0.62; const a = k > 0 && k < 1 ? 4 * k * (1 - k) : 0; el.style.transform = `translateY(${-a * 34}%) rotate(${a ? -5 : 0}deg)`; },
+  fogueira(x) { const el = $('cmd-boneco'); if (!el || x.p.e === 'fora') return; const k = desde() / 0.62; const a = k > 0 && k < 1 ? 4 * k * (1 - k) : 0; el.style.transform = `translateY(${-a * 22}%) rotate(${a ? -5 : 2.5 * Math.sin(performance.now() / 70)}deg)`; const src = `img/cab-${x.cab}-${a ? 'salta' : 'corre'}.webp`; if (el.getAttribute('src') !== src) el.setAttribute('src', src); },
   malha(x) {
     const cv = $('cmd-mira'); if (!cv) return; const c = tela(cv); if (!c) return; const { w, h, g } = c; const d = dedo.puxa; const S = { x: w / 2, y: h * 0.36 }; const R = Math.min(46, h * 0.16); const L = dedo.lanca; const s = desde(); const foi = L && s < (x.treino ? 1 : 99) && (x.treino || x.p.off || s < 1);
     dedo.max = lim(h * 0.4, 90, 150); const dx = d ? d.x : 0; const dy = d ? d.y : 0; const f = Math.min(1, Math.hypot(dx, dy) / dedo.max);
