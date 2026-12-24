@@ -56,7 +56,7 @@ No lobby escolhe-se Fáceis, Normais ou Difíceis (`cr_salas.nivel`). Só muda a
 
 ## Conteúdo
 
-- 847 perguntas: 572 de quatro opções em 11 temas, 68 de números (A Olho), 52 de ordenar (Procissão), 121 músicas e 34 desenhos. Cada uma tem um nível: 1 fácil, 2 média, 3 difícil.
+- 1047 perguntas: 772 de quatro opções em 11 temas, 68 de números (A Olho), 52 de ordenar (Procissão), 121 músicas e 34 desenhos. Cada uma tem um nível: 1 fácil, 2 média, 3 difícil.
 - A dificuldade sobe do aquecimento até ao Pau de Sebo. O jogo guarda o que a TV e cada telemóvel já viram e só repete quando esgotar as perguntas novas; perguntas com o mesmo facto não saem na mesma partida.
 - As músicas só tocam se o título e o artista do excerto baterem certo; as que falham ficam de fora 60 dias.
 
