@@ -44,14 +44,19 @@ No lobby escolhe-se Fáceis, Normais ou Difíceis (`cr_salas.nivel`). Só muda a
 
 ## Voz do apresentador
 
-- São 250 falas gravadas (`voz/*.mp3`, com as durações em `voz/lista.json`), feitas em elevenlabs.io com a voz Carlos - Radio Narrator. Só a TV fala. `voz.js` põe-nas em fila e encadeia-as; `vozTick()` e `vozFim()` em `app.js` escolhem o que dizer.
+- São 250 falas gravadas (os prémios sem gravação levam só as palmas) (`voz/*.mp3`, com as durações em `voz/lista.json`), feitas em elevenlabs.io com a voz Carlos - Radio Narrator. Só a TV fala. `voz.js` põe-nas em fila e encadeia-as; `vozTick()` e `vozFim()` em `app.js` escolhem o que dizer.
 - Quem tem o nome gravado é chamado pelo nome; os outros, e quem soa igual a outra pessoa na sala, pela personagem.
 
 ## Prémios
 
 - A entrega é na TV, num palco com cortina: as consolações vêm primeiro, à frente da cortina fechada, do último ao 4.º lugar. A cortina abre para o 3.º e o 2.º, volta a fechar com rufo e foco, e abre com quem ganhou. Cada prémio do pódio aparece primeiro em grande e depois voa para junto de quem o ganhou. Cada telemóvel só mostra o prémio quando a TV o anuncia.
-- No fim são sorteados três prémios, um por cada lugar do pódio (quatro possíveis para cada). A mesma TV não repete os da partida anterior.
-- Do 4.º lugar para baixo há um prémio de consolação, diferente para cada pessoa.
+- Há três escalões, um por cada lugar do pódio, cada um com seis prémios normais e alguns raros (`cr_premiar`, em `supabase/022_premios_raros.sql`). Os raros saem em 1 de cada 5 vezes (`c_raro`):
+  - 1.º: faqueiro, presunto, televisão, bicicleta, cabaz de enchidos, leitão; raros: viagem à Madeira, viagem aos Açores, 500 € no comércio local, trator.
+  - 2.º: galo de louça, garrafão, ventoinha, panela, rádio, manta alentejana; raros: jantar de marisco para dois, fim de semana nas termas.
+  - 3.º: porco de peluche, peixinho, manjerico, chinelos, chapéu de palha, pão de ló de Ovar; raros: peluche gigante, bifanas para um ano inteiro.
+- Um prémio raro tem entrega própria: selo "Grande prémio!", raios a rodar e fogo de artifício (`RAROS` em `app.js`).
+- Cada TV guarda os prémios das últimas quatro partidas e dá primeiro os que não saem há mais tempo.
+- Do 4.º lugar para baixo há um prémio de consolação, diferente para cada pessoa (dez possíveis).
 - O apresentador entrega até dois títulos especiais, tirados do que aconteceu mesmo na partida: dedo mais rápido, maior azar, minijogos, mãos queimadas, mão mais leve e maior reviravolta. Vão de preferência para quem ficou fora do pódio.
 
 ## Conteúdo

@@ -862,6 +862,16 @@ img.sard { width: 120px; }
 .pg-nome::first-letter { text-transform: uppercase; }
 .pg-quem { position: relative; font-size: calc(2.6 * var(--u)); font-weight: 600; }
 .premio-gr.voa .pg-nome, .premio-gr.voa .pg-quem, .premio-gr.voa .pg-raios, .premio-gr.voa::before { opacity: 0; }
+/* Prémio raro: selo dourado e raios a rodar */
+.pg-selo { display: none; position: relative; z-index: 1; font-family: var(--titulo); font-weight: 800; font-size: calc(3.5 * var(--u)); line-height: 1; padding: calc(.75 * var(--u)) calc(2.4 * var(--u)) calc(.85 * var(--u)); color: #5A2A00; background: linear-gradient(#FFF0A8, #FFC93A 45%, #F2A01E); border-radius: calc(1.2 * var(--u)); box-shadow: 0 calc(.35 * var(--u)) 0 #B8690F, 0 calc(1 * var(--u)) calc(2 * var(--u)) rgba(0, 0, 0, .45); transform: rotate(-3deg); }
+.premio-gr.raro::before { background: linear-gradient(rgba(14, 11, 40, .97) 12%, rgba(14, 11, 40, 0) 30%), radial-gradient(circle at 50% 50%, rgba(14, 11, 40, .6), rgba(14, 11, 40, .88) 70%); }
+.premio-gr.raro .pg-selo { display: block; } .premio-gr.raro { padding-top: calc(3 * var(--u)); }
+.premio-gr.raro .pg-raios { width: calc(64 * var(--u)); height: calc(64 * var(--u)); margin: calc(-32 * var(--u)) 0 0 calc(-32 * var(--u)); background: repeating-conic-gradient(rgba(255, 214, 90, .62) 0 11.25deg, rgba(255, 190, 40, .10) 11.25deg 22.5deg); -webkit-mask: radial-gradient(circle, #000 22%, transparent 70%); mask: radial-gradient(circle, #000 22%, transparent 70%); }
+.premio-gr.voa .pg-selo { opacity: 0; }
+/* no 2.º lugar o prémio encosta à direita do degrau, para não invadir o do meio */
+.p1 .premio-p { left: auto; right: calc(-3 * var(--u)); max-width: calc(7.6 * var(--u)); object-position: right bottom; }
+.lugar-p.raro .premio-p { filter: drop-shadow(0 0 calc(.7 * var(--u)) rgba(255, 210, 80, .95)); }
+.selo-raro { display: inline-block; font-family: var(--titulo); font-weight: 800; font-size: 18px; line-height: 1; padding: 7px 16px 8px; color: #5A2A00; background: linear-gradient(#FFF0A8, #FFC93A 45%, #F2A01E); border-radius: 10px; box-shadow: 0 3px 0 #B8690F; transform: rotate(-3deg); }
 .lugar-p .premio-p { visibility: hidden; } .lugar-p.com-premio .premio-p { visibility: visible; }
 /* Instruções no início da ronda */
 .tv .ecra-centro.aula { gap: calc(2 * var(--u)); justify-content: center; }
@@ -895,11 +905,18 @@ img.sard { width: 120px; }
   .premio-gr.grande .pg-raios { animation: pg-brilho 1.6s ease-in-out infinite alternate; }
   .premio-gr.grande .pg-nome { animation: pg-surge .5s cubic-bezier(.2, 1.6, .4, 1) .3s both; } .premio-gr.grande .pg-quem { animation: aparece .4s .6s both; }
   .premio-gr.voa .pg-nome, .premio-gr.voa .pg-quem { animation: none; transition: opacity .2s; }
+  .premio-gr.raro.grande .pg-selo { animation: pg-selo .55s cubic-bezier(.2, 1.8, .4, 1) both; } .premio-gr.raro.voa .pg-selo { animation: none; }
+  .premio-gr.raro.grande .pg-raios { animation: pg-roda 14s linear infinite; } .premio-gr.raro.grande .pg-img { animation-delay: .95s; }
+  .premio-gr.raro.voa .pg-img { animation: none; } .premio-gr.raro.grande .pg-nome { animation-delay: 1.25s; } .premio-gr.raro.grande .pg-quem { animation: pg-surge .4s cubic-bezier(.2, 1.6, .4, 1) 1.55s both; }
+  .premio-gr.raro.voa .pg-nome, .premio-gr.raro.voa .pg-quem { animation: none; }
+  @keyframes pg-selo { from { transform: rotate(-14deg) scale(.1); opacity: 0; } }
+  @keyframes pg-roda { to { transform: rotate(360deg); } }
   @keyframes pg-surge { from { transform: scale(.1); opacity: 0; } }
   @keyframes pg-brilho { from { transform: scale(.9); } to { transform: scale(1.12); } }
   .passos li { animation: pg-passo .5s cubic-bezier(.2, 1.5, .4, 1) calc(.4s + var(--i) * 1.5s) both; }
   @keyframes pg-passo { from { transform: translateY(calc(3 * var(--u))) scale(.8); opacity: 0; } }
   .tel .palco .suspense { animation: pg-surge .5s cubic-bezier(.2, 1.6, .4, 1) 4.1s both !important; }
+  .tel .palco .suspense.raro { animation-delay: 5.2s !important; }
 }
 @media (max-height: 600px) { .tel .aula-tel .emblema { display: none; } .aula-tel > p { font-size: 14px; } .passos-tel li { padding: 7px 12px; } }
 @media (max-height: 580px) { .tel { --fig-tel: 14dvh; } }

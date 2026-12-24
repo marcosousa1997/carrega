@@ -1,9 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=37';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=37';
+import * as voz from './voz.js?v=38';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=38';
 
-const VERSAO = 37;
+const VERSAO = 38;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -68,15 +68,28 @@ const PASSOS = {
   pau_de_sebo: ['Os pontos passaram a metros no mastro. Ganha quem ficar mais alto!', 'Quem acerta sobe: 10 metros o mais rápido, 5 metros os outros.', 'Quem erra ou não responde cai 25 metros. No chão, sais.'],
 };
 const PREMIO = {
-  faqueiro: 'um faqueiro', presunto: 'um presunto', televisao: 'uma televisão das antigas', bicicleta: 'uma bicicleta',
-  galo: 'um galo de louça', garrafao: 'um garrafão de tinto', ventoinha: 'uma ventoinha', panela: 'uma panela de pressão',
-  porco: 'um porco de peluche', peixinho: 'um peixinho dourado', manjerico: 'um manjerico com quadra', chinelos: 'uns chinelos de quarto',
+  // 1.º lugar
+  faqueiro: 'um faqueiro', presunto: 'um presunto', televisao: 'uma televisão das antigas', bicicleta: 'uma bicicleta', cabaz: 'um cabaz de enchidos', leitao: 'um leitão assado',
+  madeira: 'uma viagem à Madeira', acores: 'uma viagem aos Açores', quinhentos: '500\u00a0€ no comércio local', trator: 'um trator',
+  // 2.º lugar
+  galo: 'um galo de louça', garrafao: 'um garrafão de tinto', ventoinha: 'uma ventoinha', panela: 'uma panela de pressão', radio: 'um rádio a pilhas', manta: 'uma manta alentejana',
+  marisco: 'um jantar de marisco para dois', termas: 'um fim de semana nas termas',
+  // 3.º lugar
+  porco: 'um porco de peluche', peixinho: 'um peixinho dourado', manjerico: 'um manjerico com quadra', chinelos: 'uns chinelos de quarto', chapeu: 'um chapéu de palha', 'pao-de-lo': 'um pão de ló de Ovar',
+  peluche: 'um peluche gigante', bifanas: 'bifanas para um ano inteiro',
+  // do 4.º para baixo
   'rifa-branca': 'uma rifa em branco', guardanapo: 'um guardanapo da bifana', 'sardinha-queimada': 'uma sardinha queimada', 'balao-furado': 'um balão furado', 'copo-vazio': 'um copo vazio',
+  meia: 'uma meia sem par', pilha: 'uma pilha gasta', 'guarda-chuva': 'um guarda-chuva partido', caroco: 'um caroço de azeitona', vale: 'um vale fora de prazo',
 };
+// Os raros saem em 1 de cada 5 vezes (cr_premiar) e têm entrega especial
+const RAROS = new Set(['madeira', 'acores', 'quinhentos', 'trator', 'marisco', 'termas', 'peluche', 'bifanas']);
 const CONSOLO = {
   'rifa-branca': (n) => `Rifa em branco para ${n}. Foi mesmo quase!`, guardanapo: (n) => `A bifana já lá vai. ${n} fica com o guardanapo!`,
   'sardinha-queimada': (n) => `Sardinha bem passada para ${n}. Bem passada demais!`, 'balao-furado': (n) => `Este balão já não sobe, ${n}. Nem com jeitinho!`,
   'copo-vazio': (n) => `Um copo vazio para ${n}. Alguém bebeu primeiro!`,
+  meia: (n) => `Uma meia sem par para ${n}. A outra ficou na máquina!`, pilha: (n) => `Uma pilha gasta para ${n}. Nem para o comando dá!`,
+  'guarda-chuva': (n) => `Um guarda-chuva partido para ${n}. Só serve se não chover!`, caroco: (n) => `Um caroço de azeitona para ${n}. A azeitona estava ótima!`,
+  vale: (n) => `Um vale de desconto para ${n}. Acabou ontem!`,
 };
 // Títulos especiais: v é o valor que o servidor guardou; f fala da pessoa (TV), eu fala com ela (telemóvel)
 const vezes = (v) => (Number(v) === 1 ? 'uma vez' : `${v} vezes`);
@@ -89,6 +102,7 @@ const TITULOS = {
   reviravolta: { nome: 'Maior reviravolta', f: (n, v) => { const [a, b] = String(v).split('|'); return `${n} esteve em ${a}.º e acabou em ${b}.º. Nunca se deita foguetes antes da festa!`; }, eu: (v) => { const [a, b] = String(v).split('|'); return `De ${a}.º para ${b}.º`; } },
 };
 const premioDe = (i) => { const p = sala?.estado?.premios?.[i]; return PREMIO[p] ? p : ['faqueiro', 'galo', 'porco'][i]; };
+const raro = (i) => RAROS.has(premioDe(i));
 const consoloDe = (id) => { const c = sala?.estado?.consolo?.[id]; return PREMIO[c] ? c : null; };
 const titulosFim = () => (sala?.fase === 'fim' && sala.estado?.titulos || []).filter((x) => TITULOS[x.t] && jogadores.some((j) => j.id === x.id));
 
@@ -460,11 +474,12 @@ function vozTick() {
   }
   if (vozPausa && !sala.pausa) { vozPausa = false; if (sala.fase !== 'fim') diz(['volta'], { ja: true }); }
 }
-// na entrega dos prémios, cada etapa tem a sua fala
+// na entrega dos prémios, cada etapa tem a sua fala; um prémio ainda sem gravação leva só as palmas
+const falaPremio = (p) => (voz.ha(`p-${p}`) ? `p-${p}` : 'palmas');
 function vozFim(etapa) {
-  if (!comVoz()) return; const ord = ordenar(jogadores); const q = (i) => (ord[i] ? chamar1(ord[i].id) : '');
+  if (!comVoz()) return; const ord = ordenar(jogadores); voz.prepara(audio, ['grande', 'palmas', ...[0, 1, 2].map((i) => `p-${premioDe(i)}`), ...ord.slice(3).map((j) => `p-${consoloDe(j.id)}`)]); const q = (i) => (ord[i] ? chamar1(ord[i].id) : '');
   const T = { abre: ['premios'], cortina: ['podio'], l2: ['terceiro', q(2), 'leva'], l1: ['segundo', q(1), 'leva'], rufo: ['quem'], l0: [q(0), 'parabens', 'leva'], fica: ['desforra'] };
-  if (/^c\d/.test(etapa)) { const i = Number(etapa[1]) + 3; const c = consoloDe(ord[i]?.id); diz([q(i), c ? `p-${c}` : 'palmas'], { ja: true, espera: 250 }); return; }
+  if (/^c\d/.test(etapa)) { const i = Number(etapa[1]) + 3; const c = consoloDe(ord[i]?.id); diz([q(i), c ? falaPremio(c) : 'palmas'], { ja: true, espera: 250 }); return; }
   if (etapa === 't0' || etapa === 't1') { diz(['especial', `t-${titulosFim()[Number(etapa[1])].t}`, chamar1(titulosFim()[Number(etapa[1])].id)], { ja: true, espera: 300 }); return; }
   if (T[etapa]) diz(T[etapa], { ja: true, espera: etapa === 'l0' ? 700 : etapa === 'rufo' ? 500 : 150 });
 }
@@ -743,21 +758,22 @@ const pontosDe = (j) => j.pontos;
 
 // Entrega dos prémios, em ms desde que o ecrã apareceu: consolações à frente da cortina fechada, a cortina abre (t.abre)
 // para o 3.º e o 2.º, volta a fechar com foco e rufo (t[3]) e abre com o 1.º. t[7 + i] é a hora de quem ficou em 4.º + i
+const maisRaro = (i) => (raro(i) ? 1600 : 0); // um prémio raro fica mais tempo em grande
 function temposFim() {
   const n = jogadores.length;
   const antigo = agora() - Date.parse(sala?.updated_at) > 90000; // quem abre a página muito depois já não espera
-  if (antigo) { const z = Array(7 + Math.max(0, n - 3)).fill(0); z.abre = 0; return z; }
+  if (antigo) { const z = Array(7 + Math.max(0, n - 3)).fill(0); z.abre = 0; z.antigo = true; return z; }
   const t = [0, 0, 0, 0, Infinity, Infinity, Infinity]; let k = 2700;
   for (let i = n - 4; i >= 0; i--) { t[7 + i] = k; k += 4500; }
   if (n > 3) k += 500;
   t.abre = n >= 2 ? k : Infinity;
   if (n >= 2) k += 2600;
-  if (n >= 3) { t[2] = k; k += 8200; }
-  if (n >= 2) { t[1] = k; k += 8200; }
+  if (n >= 3) { t[2] = k; k += 8200 + maisRaro(2); }
+  if (n >= 2) { t[1] = k; k += 8200 + maisRaro(1); }
   t[3] = k; // rufo
   t[0] = k + 4300;
   const nt = titulosFim().length;
-  if (nt) { t[4] = t[0] + 11000; if (nt > 1) t[5] = t[4] + 6400; t[6] = (nt > 1 ? t[5] : t[4]) + 6400; }
+  if (nt) { t[4] = t[0] + 11000 + maisRaro(0); if (nt > 1) t[5] = t[4] + 6400; t[6] = (nt > 1 ? t[5] : t[4]) + 6400; }
   return t;
 }
 // Lugar com empates: quem tem os mesmos pontos fica no mesmo lugar
@@ -1164,14 +1180,14 @@ function tvJogo() {
 }
 
 // Cada prémio do pódio aparece primeiro em grande, a meio da TV, e só depois voa para junto de quem o ganhou
-const PREMIO_DE = [4100, 3700, 3700]; const PREMIO_ATE = [8000, 6700, 6700]; const PREMIO_VOO = 750;
+const PREMIO_DE = [4100, 3700, 3700]; const premioAte = (i) => [8000, 6700, 6700][i] + maisRaro(i); const PREMIO_VOO = 750;
 function premioGrande() {
-  const d = visto(); const T = temposFim();
-  for (let i = 0; i < Math.min(3, jogadores.length); i++) if (d >= T[i] + PREMIO_DE[i] && d < T[i] + PREMIO_ATE[i] + PREMIO_VOO) return { i, voa: d >= T[i] + PREMIO_ATE[i] };
+  const d = visto(); const T = temposFim(); if (T.antigo) return null;
+  for (let i = 0; i < Math.min(3, jogadores.length); i++) if (d >= T[i] + PREMIO_DE[i] && d < T[i] + premioAte(i) + PREMIO_VOO) return { i, voa: d >= T[i] + premioAte(i) };
   return null;
 }
-const premioEntregue = (i) => visto() >= temposFim()[i] + PREMIO_ATE[i] + PREMIO_VOO - 60;
-const fraseDoPremio = (i, n) => [`Palmas para ${n}! Leva ${PREMIO[premioDe(0)]} e a fama até ao próximo arraial.`, `${n} leva ${PREMIO[premioDe(1)]}. Foi por um triz!`, `${n} leva ${PREMIO[premioDe(2)]}. Já não vai de mãos a abanar.`][i];
+const premioEntregue = (i) => !!temposFim().antigo || visto() >= temposFim()[i] + premioAte(i) + PREMIO_VOO - 60;
+const fraseDoPremio = (i, n) => (raro(i) ? `Este quase nunca sai! ${n} leva ${PREMIO[premioDe(i)]}!` : [`Palmas para ${n}! Leva ${PREMIO[premioDe(0)]} e a fama até ao próximo arraial.`, `${n} leva ${PREMIO[premioDe(1)]}. Foi por um triz!`, `${n} leva ${PREMIO[premioDe(2)]}. Já não vai de mãos a abanar.`][i]);
 function mostrarPremio() {
   const el = document.getElementById('premio-gr'); if (!el) return;
   const g = premioGrande();
@@ -1184,10 +1200,12 @@ function mostrarPremio() {
     im.src = `img/premio-${premioDe(g.i)}.webp`;
     el.querySelector('.pg-nome').textContent = PREMIO[premioDe(g.i)];
     el.querySelector('.pg-quem').textContent = `para ${n}`;
-    el.className = 'premio-gr'; void el.offsetWidth; el.classList.add('grande');
-    const frase = document.getElementById('apres-frase'); if (frase) frase.textContent = fraseDoPremio(g.i, n);
-    if (comVoz()) diz([`p-${premioDe(g.i)}`, g.i ? '' : 'palmas']);
-    if (!g.voa) { tocarSom(0); setTimeout(() => festa(...centroDe('#premio-gr .pg-img'), 50, 1.1), 250); }
+    el.className = `premio-gr ${raro(g.i) ? 'raro' : ''}`; void el.offsetWidth; el.classList.add('grande');
+    const frase = document.getElementById('apres-frase'); const diga = () => { if (frase?.isConnected && el.dataset.i === String(g.i)) frase.textContent = fraseDoPremio(g.i, n); };
+    if (frase && raro(g.i) && !g.voa) { frase.textContent = 'Esperem lá… Este é dos grandes!'; setTimeout(diga, 1300); } else diga();
+    if (comVoz()) diz([...new Set([raro(g.i) ? 'grande' : '', falaPremio(premioDe(g.i)), g.i ? '' : 'palmas'])]);
+    if (!g.voa && raro(g.i)) { brilhos(); fogoDeArtificio(6000); setTimeout(() => festa(...centroDe('#premio-gr .pg-caixa'), 150, 1.5), 950); }
+    else if (!g.voa) { tocarSom(0); setTimeout(() => festa(...centroDe('#premio-gr .pg-img'), 50, 1.1), 250); }
   }
   if (g.voa && !el.classList.contains('voa')) {
     const a = im.getBoundingClientRect(); const b = document.querySelector(`.p${g.i} .premio-p`)?.getBoundingClientRect();
@@ -1235,7 +1253,7 @@ function tvFim() {
   const final = ord.some((j) => j.altura != null);
   const etapa = etapaFim(); const c = cenaFim(etapa); const d = visto(); const T = temposFim();
   const marca = (j) => (final ? (j.altura > 0 ? Math.round(j.altura) + ' m no mastro' : 'caiu do mastro') : j.pontos + ' pontos');
-  const lugar = (i) => ord[i] ? `<div class="lugar-p p${i} ${d >= T[i] ? 'revelado' : ''} ${premioEntregue(i) ? 'com-premio' : ''}" data-lugar="${i}">
+  const lugar = (i) => ord[i] ? `<div class="lugar-p p${i} ${raro(i) ? 'raro' : ''} ${d >= T[i] ? 'revelado' : ''} ${premioEntregue(i) ? 'com-premio' : ''}" data-lugar="${i}">
       <div class="fig-p">${figura(ord[i].cor, '100%', '', i ? 'feliz' : 'vitoria')}<img class="premio-p" src="img/premio-${premioDe(i)}.webp" alt="${PREMIO[premioDe(i)]}" draggable="false"></div>
       <div class="placa"><b>${i + 1}.º</b><span class="nome ${ord[i].nome.length > 12 ? 'maior' : ''}">${esc(ord[i].nome)}</span><small>${marca(ord[i])}</small></div></div>` : '';
   const cortina = '<img class="ct-m" src="img/cortina.webp" alt="" draggable="false">';
@@ -1244,7 +1262,7 @@ function tvFim() {
       <div class="ct" aria-hidden="true"><div class="ct-lado">${cortina}</div><div class="ct-lado espelho">${cortina}</div>
         <img class="ct-boca" src="img/cortina-boca.webp" alt="" draggable="false"><img class="ct-sanefa" src="img/cortina-sanefa.webp" alt="" draggable="false"></div>
       <img class="ct-foco" src="img/foco.webp" alt="" draggable="false">
-      <div class="premio-gr" id="premio-gr" data-i=""><div class="pg-caixa"><i class="pg-raios" aria-hidden="true"></i><img class="pg-img" src="img/premio-${premioDe(0)}.webp" alt="" draggable="false"></div><b class="pg-nome"></b><span class="pg-quem"></span></div>
+      <div class="premio-gr" id="premio-gr" data-i=""><b class="pg-selo">Grande prémio!</b><div class="pg-caixa"><i class="pg-raios" aria-hidden="true"></i><img class="pg-img" src="img/premio-${premioDe(0)}.webp" alt="" draggable="false"></div><b class="pg-nome"></b><span class="pg-quem"></span></div>
       <h2 class="vencedor ${c.titulo.length > 29 ? 'comprido' : ''}" id="fim-titulo">${esc(c.titulo)}</h2>
       <div class="fim-apres"><div class="balao" id="apres-frase">${esc(c.frase)}</div>${apres(c.pose)}</div>
       <div class="palco-podio"><img class="podio-img" src="img/podio.webp" alt="" draggable="false">${[1, 2, 0].map(lugar).join('')}</div>
@@ -1288,6 +1306,10 @@ function atualizarFim() {
   if (/^c\d/.test(etapa)) { badumtss(); setTimeout(() => festa(...centroDe(`[data-cons="${etapa[1]}"]`), 24, 0.7), 350); }
   if (etapa === 'rufo') rufo(T[0] - T[3]);
   if (etapa === 'l0') { fanfarra(); setTimeout(() => festa(...centroDe('.p0 .fig-p'), 160, 1.3), 300); fogoDeArtificio(12000); }
+}
+// Escala a subir, para quando sai um prémio raro
+function brilhos() {
+  try { const t = ctx().currentTime + 0.02; [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, k) => { nota(f, t + k * 0.09, 0.5, { vol: 0.1 }); nota(f * 2, t + k * 0.09, 0.3, { vol: 0.035 }); }); [1047, 1319, 1568].forEach((f) => nota(f, t + 0.78, 1.3, { vol: 0.08, tipo: 'triangle' })); } catch {}
 }
 // Rufo de tambor a crescer e fanfarra curta
 function rufo(ms) {
@@ -1734,10 +1756,10 @@ function renderTel() {
     corpo = `<div class="palco dentro">${figura(me.cor, mando ? 'min(170px, 22dvh)' : 'min(260px, 34dvh)', 'danca')}<h2>Estás dentro!</h2>
       <p>${mando ? '' : `${chefe ? `O jogo começa quando ${esc(chefe.nome)} carregar em Começar.` : 'O jogo começa quando alguém carregar em Começar na TV.'}<br>`}${jogadores.length === 1 ? 'És a primeira pessoa no arraial.' : `Já são ${jogadores.length} no arraial.`}</p></div>${mando ? painelChefe() : ''}`;
   } else if (sala.fase === 'fim') {
-    const pos = posicaoMinha() + 1; const suspense = pos <= 3 && visto() < horaDe(pos - 1) + 3500 ? 'suspense' : '';
+    const pos = posicaoMinha() + 1; const suspense = pos <= 3 && visto() < horaDe(pos - 1) + 3500 ? `suspense ${raro(pos - 1) ? 'raro' : ''}` : '';
     if (fimPorRevelar()) corpo = `<div class="palco">${figura(me.cor, 'min(230px, 30dvh)', 'danca')}<h2>Olha para a TV!</h2><p>O apresentador está a entregar os prémios. Será que levas alguma coisa?</p></div>`;
     else corpo = `<div class="palco">${reacao(me, pos === 1 ? 'vitoria' : pos <= 3 ? 'feliz' : 'normal')}<div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
-      <p class="${suspense}">${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIO[premioDe(pos - 1)]}` : consoloDe(eu) ? ` · mas levas ${PREMIO[consoloDe(eu)]}` : ''}</p>${pos <= 3 || consoloDe(eu) ? `<img class="premio-img tel-premio ${suspense}" src="img/premio-${pos <= 3 ? premioDe(pos - 1) : consoloDe(eu)}.webp" alt="">` : ''}
+      <p class="${suspense}">${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIO[premioDe(pos - 1)]}` : consoloDe(eu) ? ` · mas levas ${PREMIO[consoloDe(eu)]}` : ''}</p>${pos <= 3 && raro(pos - 1) ? `<b class="selo-raro ${suspense}">Grande prémio!</b>` : ''}${pos <= 3 || consoloDe(eu) ? `<img class="premio-img tel-premio ${suspense}" src="img/premio-${pos <= 3 ? premioDe(pos - 1) : consoloDe(eu)}.webp" alt="">` : ''}
       ${titulosFim().map((x, i) => (x.id === eu && visto() >= temposFim()[4 + i] ? `<div class="titulo-tel"><img src="img/titulo-${x.t}.webp" alt=""><div><span class="rotulo">Prémio especial</span><b>${TITULOS[x.t].nome}</b><span>${TITULOS[x.t].eu(x.v)}</span></div></div>` : '')).join('')}</div>${comandoTel()}`;
     if (souChefe() && !(visto() > temposFim()[0])) agendar(temposFim()[0] - visto() + 50);
   } else if (e.tipo === 'minijogo') {

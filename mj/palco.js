@@ -1,5 +1,5 @@
 // Palco dos minijogos no ecrã principal: escolhe 3D ou versão simples, corre as regras, mostra pontos e fala com os telemóveis.
-import { J, comecar, avanca, toque } from './regras.js?v=37';
+import { J, comecar, avanca, toque } from './regras.js?v=38';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // o: { agora, som, cabDe, diz(id, painel), acabou(resultado), modo: '3d' | '2d', forte, lento() }
@@ -12,8 +12,8 @@ export function criarPalco(o) {
 
   async function preparar() {
     if (cena) return; const cv = document.createElement('canvas');
-    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=37'); cena = m.criar3D(cv, o.forte); }
-    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=37'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
+    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=38'); cena = m.criar3D(cv, o.forte); }
+    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=38'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
     lado.replaceChildren(cv); el.dataset.modo = '3d'; medir();
   }
   let aPreparar = null; const pronto = () => (aPreparar ||= preparar());
