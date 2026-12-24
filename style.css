@@ -899,7 +899,19 @@ img.sard { width: 120px; }
   @keyframes pg-brilho { from { transform: scale(.9); } to { transform: scale(1.12); } }
   .passos li { animation: pg-passo .5s cubic-bezier(.2, 1.5, .4, 1) calc(.4s + var(--i) * 1.5s) both; }
   @keyframes pg-passo { from { transform: translateY(calc(3 * var(--u))) scale(.8); opacity: 0; } }
-  .tel .palco .suspense { animation: pg-surge .5s cubic-bezier(.2, 1.6, .4, 1) 1.7s both !important; }
+  .tel .palco .suspense { animation: pg-surge .5s cubic-bezier(.2, 1.6, .4, 1) 4.1s both !important; }
 }
 @media (max-height: 600px) { .tel .aula-tel .emblema { display: none; } .aula-tel > p { font-size: 14px; } .passos-tel li { padding: 7px 12px; } }
 @media (max-height: 580px) { .tel { --fig-tel: 14dvh; } }
+
+/* Falta de Luz: só se vê o que a vela alumia. A mancha de luz é uma imagem grande que se desloca, para a TV não ter de a redesenhar */
+.breu { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .apagao .esq { position: relative; }
+  .apagao .esq .tempo { position: relative; z-index: 3; }
+  .breu { display: block; position: absolute; top: calc(-.2 * var(--u)); right: calc(-1 * var(--u)); bottom: calc(-1 * var(--u)); left: calc(-2 * var(--u)); overflow: hidden; z-index: 2; pointer-events: none; }
+  .breu i { position: absolute; top: -100%; left: -100%; width: 300%; height: 300%; will-change: transform; animation: vela 11s ease-in-out infinite;
+    background: radial-gradient(circle at 50% 50%, rgba(255, 176, 74, .10) 0, rgba(255, 150, 50, .10) calc(9 * var(--u)), rgba(40, 18, 14, .72) calc(13 * var(--u)), #07061A calc(17 * var(--u))); }
+  @keyframes vela { 0%, 100% { transform: translate(-10.5%, -12%); } 15% { transform: translate(9%, -13%); } 23% { transform: translate(-10.5%, -7%); } 38% { transform: translate(9%, -7%); } 50% { transform: translate(-11%, 4%); } 63% { transform: translate(7%, 4%); } 76% { transform: translate(7%, 11%); } 89% { transform: translate(-11%, 11%); } }
+}
+.creditos { font-size: calc(1 * var(--u)); color: var(--suave); opacity: .7; }

@@ -1,8 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=35';
+import * as voz from './voz.js?v=36';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=36';
 
-const VERSAO = 35;
+const VERSAO = 36;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -37,7 +38,7 @@ const TIPOS = {
   dedo_rapido: { nome: 'Dedo Rápido', regra: 'Todos respondem, mas a pressa conta: os certos ganham 500, 400, 300… pela ordem.' },
   diz_que_diz: { nome: 'Diz que Diz', regra: 'As respostas aparecem primeiro e a pergunta vai saindo palavra a palavra. Quem arrisca cedo leva até 500; errar tira 100.' },
   desfolhada: { nome: 'Desfolhada', regra: 'As opções erradas vão caindo. Com 4 opções vale 400, com 3 vale 250 e com 2 vale 100. Errar tira 100.' },
-  falta_de_luz: { nome: 'Falta de Luz', regra: 'Faltou a luz no arraial! O apresentador lê a pergunta e as opções em voz alta. Certo vale 200.' },
+  falta_de_luz: { nome: 'Falta de Luz', regra: 'Faltou a luz no arraial! A pergunta só se lê à luz da vela. Certo vale 200.' },
   carteirista: { nome: 'Carteirista', regra: 'Todos respondem. Quem acertar mais depressa rouba 200 pontos a quem quiser.' },
   sardinha: { nome: 'Sardinha a Escaldar', curto: 'Sardinha', regra: 'A sardinha anda de mão em mão: quem a tem responde e, se acertar, atira-a a quem quiser. Queima a uma hora secreta e custa 300 pontos a quem a tiver.' },
   rifa: { nome: 'Rifa', regra: 'Primeiro só se vê o tema. Comprem rifas com os vossos pontos e depois respondam: acertar dá o que jogaram, errar tira.' },
@@ -55,7 +56,7 @@ const PASSOS = {
   dedo_rapido: ['Todos respondem no telemóvel.', 'A pressa conta: o primeiro certo ganha 500, o segundo 400, o terceiro 300…', 'Errar não tira nada.'],
   diz_que_diz: ['Primeiro vês as respostas. A pergunta sai palavra a palavra.', 'Responde assim que perceberes qual é.', 'Quanto mais cedo, mais vale: até 500. Errar tira 100.'],
   desfolhada: ['Lê a pergunta e as quatro opções.', 'As opções erradas vão caindo com o tempo.', 'Com 4 opções vale 400, com 3 vale 250 e com 2 vale 100. Errar tira 100.'],
-  falta_de_luz: ['Faltou a luz e não se vê a pergunta.', 'O apresentador lê tudo em voz alta. Se a TV não falar, aparece à luz da vela.', 'Responde no telemóvel. Certo vale 200.'],
+  falta_de_luz: ['Faltou a luz no arraial!', 'A pergunta só se lê à luz da vela, que anda de um lado para o outro.', 'Responde no telemóvel. Certo vale 200.'],
   carteirista: ['Todos respondem no telemóvel.', 'Cada certa vale 100 pontos.', 'Quem acertar mais depressa rouba 200 pontos a quem quiser.'],
   sardinha: ['Só responde quem tem a sardinha na mão.', 'Se acertar, ganha 100 e atira-a a outra pessoa.', 'A sardinha queima a uma hora secreta. Quem a tiver perde 300.'],
   rifa: ['Primeiro só vês o tema da pergunta.', 'Aposta os pontos que quiseres.', 'Se acertares, ganhas o que apostaste. Se errares, perdes.'],
@@ -408,24 +409,64 @@ function tocarSom(i) {
   } catch {}
 }
 
-// Voz do apresentador (ecrã principal): só nos momentos que interessam
+// Voz do apresentador (ecrã principal): cada momento é dito uma vez
 const opcaoTV = (k, def) => { const v = ler(k); return v == null ? def : v === '1'; };
-let apresDisse = '';
-function apresFala() {
-  if (modo !== 'tv' || !sala || !opcaoTV('carrega.voz', true)) return;
-  const e = sala.estado || {};
-  const t = agora();
-  let chave = '', frase = '';
-  if (sala.fase === 'pergunta' && t < sala.abre_em && e.intro && e.tipo !== 'falta_de_luz') {
-    chave = `intro:${sala.seq}:${e.repete || 0}`; frase = `${TIPOS[e.tipo]?.nome || ''}! ${TIPOS[e.tipo]?.regra || ''}`;
-  } else if (sala.fase === 'minijogo' && t < sala.abre_em) {
-    chave = `mj:${sala.seq}:${e.repete || 0}`; frase = `${MJ[e.mj]?.nome || ''}! ${MJ[e.mj]?.regra || ''}`;
-  } else if (sala.fase === 'pergunta' && e.respondente && e.tipo !== 'baile') {
-    chave = `resp:${sala.seq}:${e.respondente}`; frase = `${nomeDe(e.respondente)}, desembucha!`;
+const comVoz = () => modo === 'tv' && opcaoTV('carrega.voz', true) && audio?.state === 'running' && voz.pronta();
+// pelo nome, se foi gravado e mais ninguém na sala soa igual; senão pela personagem
+const chamar1 = (id) => { const j = jogadores.find((x) => x.id === id); if (!j) return ''; const n = voz.nomeGravado(j.nome); return n && !jogadores.some((o) => o.id !== id && voz.nomeGravado(o.nome) === n) ? n : `c-${cabDe(j.cor)}`; };
+const sorteUlt = {};
+const sorte = (...k) => { const g = k[0]; const l = k.filter((x) => x !== sorteUlt[g]); return (sorteUlt[g] = l[Math.floor(Math.random() * l.length)]); }; // nunca a mesma duas vezes seguidas
+const regrasDe = (e) => (e.tipo === 'minijogo' ? [0, 1].map((i) => `m-${e.mj}-${i}`) : [0, 1, 2, 3].map((i) => `r-${e.tipo}-${i}`));
+const ditas = new Set(); let vozSala = ''; let vozAula = false; let vozPausa = false; let vozGente = 0;
+const diz = (chaves, op) => voz.diz(audio, chaves, op);
+// o que dizer quando sai a resposta
+function vozResultado(e) {
+  const certo = sorte('certo1', 'certo2', 'certo3'); const n = (e.acertaram || []).length; let l = [];
+  if (e.tipo === 'minijogo') { const m = [...(e.mj_res || [])].filter((r) => r.pts > 0).sort((a, b) => b.pts - a.pts); l = m.length && !(m[1]?.pts === m[0].pts) ? [chamar1(m[0].id), 'certo3'] : []; }
+  else if (e.tipo === 'sardinha') l = [e.queimou ? 'queimou' : e.acertou ? certo : sorte('errado1', 'errado2', 'errado3')];
+  else if (e.vencedor) l = [certo, chamar1(e.vencedor)];
+  else if (!n && TODOS(e.tipo) && !Object.values(e.ganhos || {}).some((v) => v > 0)) l = (e.respondidos || 0) ? [sorte('ninguem', 'errado3')] : ['tempo', 'ninguem'];
+  else if (!TODOS(e.tipo)) l = [sorte('ninguem', 'errado3')];
+  else if (n > 1 && n === jogadores.length) l = ['todos'];
+  else { const g = Object.entries(e.ganhos || {}).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); const m = n === 1 ? e.acertaram[0] : g.length && g[0][1] > (g[1]?.[1] || 0) ? g[0][0] : ''; l = m ? [chamar1(m), certo] : [certo]; }
+  if (fimDeRonda() && !fimDoJogo() && !sala.pausa) l.push(sala.ronda % 2 ? 'fimronda1' : 'fimronda2');
+  return l;
+}
+function vozTick() {
+  document.body.classList.toggle('apres-fala', voz.fala());
+  if (!sala || !comVoz()) return;
+  const e = sala.estado || {}; const t = agora(); const uma = (k, f) => { if (!ditas.has(k)) { ditas.add(k); f(); } };
+  if (vozSala !== code) { vozSala = code; ditas.clear(); vozAula = false; vozPausa = !!sala.pausa; vozGente = Date.now(); if (sala.fase !== 'espera' || jogadores.length) jogadores.forEach((j) => ditas.add(`entra:${j.id}`)); voz.prepara(audio, ['certo1', 'certo2', 'certo3', 'errado1', 'errado2', 'errado3', 'fala1', 'fala2', 'fala3', 'prontos', 'ninguem', 'todos']); }
+  voz.prepara(audio, jogadores.map((j) => chamar1(j.id)));
+  const aula = aExplicar();
+  if (vozAula && !aula) { voz.cala(); uma(`vai:${sala.seq}`, () => diz([e.tipo === 'baile' ? 'musica' : 'prontos'])); }
+  vozAula = aula;
+  if (sala.fase === 'espera') {
+    uma('ola', () => diz(['ola', 'lobby1', 'lobby2'], { espera: 500, prazo: 9000 }));
+    for (const j of jogadores) uma(`entra:${j.id}`, () => { vozGente = Date.now(); diz([chamar1(j.id), sorte('chegou1', 'chegou2')], { prazo: 9000 }); });
+    if (jogadores.length && jogadores.length < 8 && Date.now() - vozGente > 14000) uma(`falta:${jogadores.length > 2 ? 3 : 1}`, () => diz(['seguinte']));
+  } else if (aula) {
+    uma(`aula:${sala.seq}:${e.repete || 0}`, () => { const antes = e.repete ? [] : [sala.ronda || e.tipo === 'minijogo' ? '' : 'comeca', e.tipo === 'minijogo' ? 'barraca' : e.tipo === 'pau_de_sebo' ? 'final' : '']; diz([...antes, ...regrasDe(e)], { ja: true, espera: e.repete ? 0 : 500, prazo: 9000 }); });
+  } else if (sala.fase === 'pergunta' && t >= sala.abre_em) {
+    if (e.tipo === 'risca') uma(`des:${sala.seq}`, () => diz(['desenho']));
+    if (e.tipo === 'sardinha') uma(`sard:${sala.seq}`, () => diz([chamar1(e.portador), 'fala2']));
+    if (e.ultimo_erro) uma(`erro:${sala.seq}:${e.ultimo_erro.jogador}`, () => diz([sorte('errado1', 'errado2', 'errado3')], { ja: true }));
+    if (e.respondente) uma(`resp:${sala.seq}:${e.respondente}`, () => diz([chamar1(e.respondente), sorte('fala1', 'fala2', 'fala3')], { ja: !e.ultimo_erro, espera: e.ultimo_erro ? 0 : 450 }));
+  } else if (sala.fase === 'resultado') {
+    uma(`res:${sala.seq}`, () => diz(vozResultado(e), { ja: true, espera: 350, prazo: 5000 }));
+    if (e.tipo === 'carteirista' && e.roubo) uma(`roubo:${sala.seq}`, () => diz(['carteira']));
+    if (e.pregou) uma(`prega:${sala.seq}`, () => diz(['partida']));
+    if (sala.pausa && !vozPausa && !porEscolher(e)) uma(`pausa:${sala.seq}`, () => { vozPausa = true; diz(['pausa'], { prazo: 8000 }); });
   }
-  if (!chave || chave === apresDisse) return;
-  apresDisse = chave;
-  if (frase) falar(frase);
+  if (vozPausa && !sala.pausa) { vozPausa = false; if (sala.fase !== 'fim') diz(['volta'], { ja: true }); }
+}
+// na entrega dos prémios, cada etapa tem a sua fala
+function vozFim(etapa) {
+  if (!comVoz()) return; const ord = ordenar(jogadores); const q = (i) => (ord[i] ? chamar1(ord[i].id) : '');
+  const T = { abre: ['premios'], cortina: ['podio'], l2: ['terceiro', q(2), 'leva'], l1: ['segundo', q(1), 'leva'], rufo: ['quem'], l0: [q(0), 'parabens', 'leva'], fica: ['desforra'] };
+  if (/^c\d/.test(etapa)) { const i = Number(etapa[1]) + 3; const c = consoloDe(ord[i]?.id); diz([q(i), c ? `p-${c}` : 'palmas'], { ja: true, espera: 250 }); return; }
+  if (etapa === 't0' || etapa === 't1') { diz(['especial', `t-${titulosFim()[Number(etapa[1])].t}`, chamar1(titulosFim()[Number(etapa[1])].id)], { ja: true, espera: 300 }); return; }
+  if (T[etapa]) diz(T[etapa], { ja: true, espera: etapa === 'l0' ? 700 : etapa === 'rufo' ? 500 : 150 });
 }
 
 // Campainha de quem ganhou o toque, no ecrã principal
@@ -457,7 +498,7 @@ function musicaTick() {
   if (!MUSICA.ganho) { MUSICA.ganho = audio.createGain(); MUSICA.ganho.gain.value = 0; MUSICA.ganho.connect(audio.destination); }
   const quer = musicaQuer();
   const g = MUSICA.ganho.gain;
-  g.setTargetAtTime(quer ? 0.05 : 0, audio.currentTime, quer ? 0.6 : 0.25);
+  g.setTargetAtTime(quer ? (voz.fala() ? 0.014 : 0.05) : 0, audio.currentTime, quer && !voz.fala() ? 0.6 : 0.2);
   if (!quer && g.value < 0.002) { MUSICA.proxima = 0; return; }
   const passo = 60 / 132 / 2;
   if (MUSICA.proxima < audio.currentTime) MUSICA.proxima = audio.currentTime + 0.05;
@@ -706,17 +747,17 @@ function temposFim() {
   const n = jogadores.length;
   const antigo = agora() - Date.parse(sala?.updated_at) > 90000; // quem abre a página muito depois já não espera
   if (antigo) { const z = Array(7 + Math.max(0, n - 3)).fill(0); z.abre = 0; return z; }
-  const t = [0, 0, 0, 0, Infinity, Infinity, Infinity]; let k = 2400;
-  for (let i = n - 4; i >= 0; i--) { t[7 + i] = k; k += 2500; }
+  const t = [0, 0, 0, 0, Infinity, Infinity, Infinity]; let k = 2700;
+  for (let i = n - 4; i >= 0; i--) { t[7 + i] = k; k += 4500; }
   if (n > 3) k += 500;
   t.abre = n >= 2 ? k : Infinity;
-  if (n >= 2) k += 1300;
-  if (n >= 3) { t[2] = k; k += 6400; }
-  if (n >= 2) { t[1] = k; k += 6400; }
+  if (n >= 2) k += 2600;
+  if (n >= 3) { t[2] = k; k += 8200; }
+  if (n >= 2) { t[1] = k; k += 8200; }
   t[3] = k; // rufo
   t[0] = k + 4300;
   const nt = titulosFim().length;
-  if (nt) { t[4] = t[0] + 10000; if (nt > 1) t[5] = t[4] + 6000; t[6] = (nt > 1 ? t[5] : t[4]) + 6000; }
+  if (nt) { t[4] = t[0] + 11000; if (nt > 1) t[5] = t[4] + 6400; t[6] = (nt > 1 ? t[5] : t[4]) + 6400; }
   return t;
 }
 // Lugar com empates: quem tem os mesmos pontos fica no mesmo lugar
@@ -863,7 +904,7 @@ function tvLobby() {
       <div class="lobby-qr">
         <div class="qr">${qrSvg(link) || '<div class="qr-falha">QR indisponível</div>'}</div>
         <div class="codigo-grande">${esc(code)}</div>
-        <div class="lobby-link"><span class="suave">Lê o código com a câmara ou vai a</span><br><b>${esc(`${location.host}${location.pathname}`.replace(/\/$/, ''))}</b></div>
+        <div class="lobby-link"><span class="suave">Lê o código com a câmara ou vai a</span><br><b>${esc(`${location.host}${location.pathname}`.replace(/\/$/, ''))}</b></div><div class="creditos">Voz gerada com elevenlabs.io</div>
       </div>
       <div class="lobby-dir">
         <div class="apres">${apres()}<div class="balao">${esc(frase)}</div></div>
@@ -924,30 +965,6 @@ function valeDesfolhada(t) {
   return el < 4000 ? 400 : el < 8000 ? 250 : 100;
 }
 
-// Falta de Luz: o apresentador lê a pergunta pela voz portuguesa do browser
-let falouSeq = -1;
-function falar(texto) {
-  try {
-    const s = window.speechSynthesis;
-    if (!s) { semVozNaTV(); return; }
-    s.cancel();
-    const u = new SpeechSynthesisUtterance(texto);
-    const vozes = s.getVoices();
-    u.voice = vozes.find((v) => v.lang === 'pt-PT') || vozes.find((v) => v.lang?.startsWith('pt')) || null;
-    u.lang = 'pt-PT';
-    u.rate = 0.95;
-    u.onstart = () => { local.vozOk = true; local.semVoz = false; };
-    s.speak(u);
-    clearTimeout(local.testeVoz);
-    local.testeVoz = setTimeout(() => { if (!local.vozOk && !s.speaking) semVozNaTV(); }, 2500);
-  } catch { semVozNaTV(); }
-}
-// Há TVs que não falam: na Falta de Luz mostra-se então a pergunta à luz da vela
-function semVozNaTV() { if (local.semVoz) return; local.semVoz = true; if (modo === 'tv' && sala?.estado?.tipo === 'falta_de_luz') setTimeout(() => render(true), 0); }
-function textoFalado(p) {
-  return `${p.texto} ${p.opcoes.map((o, i) => `${LETRAS[i]}: ${o}.`).join(' ')}`;
-}
-
 // Bocas do apresentador: varia de pergunta para pergunta, mas não muda a meio de cada uma
 function boca(lista, extra = 0) { return lista[Math.abs((sala?.seq || 0) * 5 + (sala?.pergunta?.id || 0) + extra) % lista.length]; }
 function bocaEspera(resp, eleg) {
@@ -962,7 +979,7 @@ function fraseApres() {
   const eleg = e.elegiveis || jogadores.length;
   if (sala.fase === 'pergunta') {
     if (t < sala.abre_em) return e.intro ? 'Todos prontos? Aí vai!' : 'Atenção…';
-    if (e.tipo === 'falta_de_luz') return 'Faltou a luz! Ouçam com atenção…';
+    if (e.tipo === 'falta_de_luz') return 'Quem é que tem fósforos? Leiam depressa!';
     if (e.tipo === 'sardinha' && e.fugiu) return `${nomeDe(e.fugiu)} fugiu e a sardinha saltou para ${nomeDe(e.portador)}!`;
     if (e.tipo === 'sardinha') return `A sardinha está a escaldar na mão de ${nomeDe(e.portador)}. Responde depressa!`;
     if (e.tipo === 'rifa' && t < e.pergunta_em) return 'Comprem as vossas rifas! Quem arrisca mais?';
@@ -1062,12 +1079,11 @@ function tvJogo() {
   const resultado = sala.fase === 'resultado';
   const certa = e.certa;
   const escuro = e.tipo === 'falta_de_luz' && !resultado;
-  if (escuro && falouSeq !== sala.seq) { falouSeq = sala.seq; falar(textoFalado(p)); }
   const removidas = e.removidas || [];
   const opcoes = p.opcoes.map((o, i) => {
     let cls = resultado ? (i === certa ? 'certa' : 'apagada') : '';
     if (!resultado && removidas.includes(i)) cls = 'caiu';
-    const txt = escuro && !local.semVoz ? '?' : removidas.includes(i) && !resultado ? 'caiu' : esc(o);
+    const txt = removidas.includes(i) && !resultado ? 'caiu' : esc(o);
     return `<div class="opcao ${cls}" style="--i:${i}"><span class="letra" style="background:${OPCORES[i]}">${LETRAS[i]}</span><span>${txt}</span></div>`;
   }).join('');
 
@@ -1124,8 +1140,7 @@ function tvJogo() {
   if (e.partida && !resultado) {
     lado += `<div class="cartao"><span class="rotulo">Partida em curso</span><span>${esc(nomeDe(e.partida.vitima))} tem ${e.partida.modo === 'trocar' ? 'os botões trocados' : 'uma opção tapada'}.</span></div>`;
   }
-  if (escuro && !local.semVoz) enunciado = `<h2 class="pergunta">Faltou a luz!</h2><div><button class="botao secundario" data-acao="repetir">Repetir a pergunta</button></div>`;
-  else if (e.formato === 'musica') enunciado = `<div class="baile"><div class="disco ${resultado ? '' : 'a-tocar'}"></div><h2 class="pergunta">${resultado ? 'Era esta!' : 'Que música é esta?'}</h2></div>`;
+  if (e.formato === 'musica') enunciado = `<div class="baile"><div class="disco ${resultado ? '' : 'a-tocar'}"></div><h2 class="pergunta">${resultado ? 'Era esta!' : 'Que música é esta?'}</h2></div>`;
   else if (e.formato === 'desenho') enunciado = `<div class="folha">${desenhoSvg(resultado)}</div>`;
   else if (e.tipo === 'diz_que_diz' && !resultado) enunciado = pergunta(palavrasDQD(p.texto, t).mostrado, 'dqd');
   else enunciado = pergunta(p.texto);
@@ -1137,6 +1152,7 @@ function tvJogo() {
         ${enunciado}
         ${resultado ? '' : `<div class="tempo"><div class="trilho"><div class="enchimento" id="barra"></div></div><span class="seg" id="seg"></span></div>`}
         <div class="opcoes">${opcoes}</div>
+        ${escuro ? '<div class="breu" aria-hidden="true"><i></i></div>' : ''}
       </div>
       <div class="dir">
         ${lado}
@@ -1148,7 +1164,7 @@ function tvJogo() {
 }
 
 // Cada prémio do pódio aparece primeiro em grande, a meio da TV, e só depois voa para junto de quem o ganhou
-const PREMIO_DE = [2300, 1500, 1500]; const PREMIO_ATE = [6300, 4700, 4700]; const PREMIO_VOO = 750;
+const PREMIO_DE = [4100, 3700, 3700]; const PREMIO_ATE = [8000, 6700, 6700]; const PREMIO_VOO = 750;
 function premioGrande() {
   const d = visto(); const T = temposFim();
   for (let i = 0; i < Math.min(3, jogadores.length); i++) if (d >= T[i] + PREMIO_DE[i] && d < T[i] + PREMIO_ATE[i] + PREMIO_VOO) return { i, voa: d >= T[i] + PREMIO_ATE[i] };
@@ -1170,6 +1186,7 @@ function mostrarPremio() {
     el.querySelector('.pg-quem').textContent = `para ${n}`;
     el.className = 'premio-gr'; void el.offsetWidth; el.classList.add('grande');
     const frase = document.getElementById('apres-frase'); if (frase) frase.textContent = fraseDoPremio(g.i, n);
+    if (comVoz()) diz([`p-${premioDe(g.i)}`, g.i ? '' : 'palmas']);
     if (!g.voa) { tocarSom(0); setTimeout(() => festa(...centroDe('#premio-gr .pg-img'), 50, 1.1), 250); }
   }
   if (g.voa && !el.classList.contains('voa')) {
@@ -1196,19 +1213,19 @@ function cenaFim(etapa) {
   const nome = (i) => ord[i]?.nome || '';
   if (etapa === 't0' || etapa === 't1') {
     const x = titulosFim()[Number(etapa[1])]; const T = TITULOS[x.t]; const n = nomeDe(x.id);
-    return { titulo: `${T.nome}: ${n}`, frase: T.f(n, x.v), pose: etapa === 't0' ? 'feliz' : 'vitoria', voz: `Prémio especial. ${T.nome}! ${T.f(n, x.v)}` };
+    return { titulo: `${T.nome}: ${n}`, frase: T.f(n, x.v), pose: etapa === 't0' ? 'feliz' : 'vitoria' };
   }
-  if (etapa === 'fica') return { titulo: `${nome(0)} ganhou!`, frase: 'E pronto, está tudo entregue. Quem quer a desforra?', pose: 'normal', voz: '' };
-  if (etapa === 'l0') return { titulo: `${nome(0)} ganhou!`, frase: premioEntregue(0) ? fraseDoPremio(0, nome(0)) : `É ${nome(0)}! E o prémio é…`, pose: 'vitoria', voz: `${nome(0)}! Parabéns! Leva ${PREMIO[premioDe(0)]}!` };
-  if (etapa === 'rufo') return { titulo: 'E o 1.º lugar é…', frase: 'Rufem os tambores…', pose: 'surpresa', voz: 'E quem ganhou o arraial foi…' };
-  if (etapa === 'l1') return { titulo: `2.º lugar: ${nome(1)}`, frase: premioEntregue(1) ? fraseDoPremio(1, nome(1)) : `Uma salva de palmas! E o prémio de ${nome(1)} é…`, pose: 'feliz', voz: `Em segundo lugar, ${nome(1)}! Leva ${PREMIO[premioDe(1)]}.` };
-  if (etapa === 'cortina') return { titulo: 'E agora, o pódio!', frase: 'Abram a cortina!', pose: 'vitoria', voz: 'E agora, o pódio!' };
+  if (etapa === 'fica') return { titulo: `${nome(0)} ganhou!`, frase: 'E pronto, está tudo entregue. Quem quer a desforra?', pose: 'normal' };
+  if (etapa === 'l0') return { titulo: `${nome(0)} ganhou!`, frase: premioEntregue(0) ? fraseDoPremio(0, nome(0)) : `É ${nome(0)}! E o prémio é…`, pose: 'vitoria' };
+  if (etapa === 'rufo') return { titulo: 'E o 1.º lugar é…', frase: 'Rufem os tambores…', pose: 'surpresa' };
+  if (etapa === 'l1') return { titulo: `2.º lugar: ${nome(1)}`, frase: premioEntregue(1) ? fraseDoPremio(1, nome(1)) : `Uma salva de palmas! E o prémio de ${nome(1)} é…`, pose: 'feliz' };
+  if (etapa === 'cortina') return { titulo: 'E agora, o pódio!', frase: 'Abram a cortina!', pose: 'vitoria' };
   if (etapa[0] === 'c') {
     const i = Number(etapa[1]) + 3; const n = nome(i); const c = consoloDe(ord[i].id);
-    return { titulo: `${i + 1}.º lugar: ${n}`, frase: c ? CONSOLO[c](n) : `Uma grande salva de palmas para ${n}!`, pose: Number(etapa[1]) % 2 ? 'normal' : 'feliz', voz: `${n}! ${c ? PREMIO[c] : 'Palmas'}!` };
+    return { titulo: `${i + 1}.º lugar: ${n}`, frase: c ? CONSOLO[c](n) : `Uma grande salva de palmas para ${n}!`, pose: Number(etapa[1]) % 2 ? 'normal' : 'feliz' };
   }
-  if (etapa === 'l2') return { titulo: `3.º lugar: ${nome(2)}`, frase: premioEntregue(2) ? fraseDoPremio(2, nome(2)) : `Palmas! E ${nome(2)} leva para casa…`, pose: 'feliz', voz: `Em terceiro lugar, ${nome(2)}! Leva ${PREMIO[premioDe(2)]}.` };
-  return { titulo: 'Os prémios da quermesse', frase: 'Chegou a hora! Quem leva o quê?', pose: 'normal', voz: 'E agora, os prémios da quermesse!' };
+  if (etapa === 'l2') return { titulo: `3.º lugar: ${nome(2)}`, frase: premioEntregue(2) ? fraseDoPremio(2, nome(2)) : `Palmas! E ${nome(2)} leva para casa…`, pose: 'feliz' };
+  return { titulo: 'Os prémios da quermesse', frase: 'Chegou a hora! Quem leva o quê?', pose: 'normal' };
 }
 const cortinaFechada = (etapa) => etapa === 'abre' || etapa === 'rufo' || /^c\d/.test(etapa);
 const consolosAVista = (etapa) => etapa === 'abre' || /^c\d/.test(etapa);
@@ -1264,7 +1281,7 @@ function atualizarFim() {
   if (im) { im.dataset.pose = c.pose; im.src = `img/ap-${c.pose}.webp`; }
   palco.querySelector('.outra')?.classList.toggle('escondido', !depoisDoVencedor(etapa));
   if (primeira && depoisDoVencedor(etapa)) return; // página aberta já no fim
-  if (c.voz && opcaoTV('carrega.voz', true)) falar(c.voz);
+  vozFim(etapa);
   if (etapa === 't0' || etapa === 't1') { tocarSom(3); setTimeout(() => festa(...centroDe(`[data-titulo="${etapa[1]}"]`), 70), 300); }
   if (etapa === 'l1' || etapa === 'l2') { tocarSom(3); setTimeout(() => festa(...centroDe(`.p${etapa[1]} .fig-p`), 60), 350); }
   if (['abre', 'cortina', 'rufo', 'l0'].includes(etapa)) panoCorre(etapa === 'l0' ? 0.5 : 1.1);
@@ -1344,8 +1361,6 @@ function atualizarTempos() {
     }
   }
   if (barra) barra.classList.toggle('pouco', ['pergunta', 'minijogo'].includes(sala.fase) && (Number(seg?.textContent?.replace(/\D/g, '')) || 99) <= 5);
-  const fala = !!window.speechSynthesis?.speaking;
-  document.body.classList.toggle('apres-fala', fala);
   document.querySelectorAll('.apres-img').forEach((im) => {
     const src = `img/ap-${im.dataset.pose}.webp`;
     if (!im.src.endsWith(src)) im.src = src;
@@ -1719,7 +1734,7 @@ function renderTel() {
     corpo = `<div class="palco dentro">${figura(me.cor, mando ? 'min(170px, 22dvh)' : 'min(260px, 34dvh)', 'danca')}<h2>Estás dentro!</h2>
       <p>${mando ? '' : `${chefe ? `O jogo começa quando ${esc(chefe.nome)} carregar em Começar.` : 'O jogo começa quando alguém carregar em Começar na TV.'}<br>`}${jogadores.length === 1 ? 'És a primeira pessoa no arraial.' : `Já são ${jogadores.length} no arraial.`}</p></div>${mando ? painelChefe() : ''}`;
   } else if (sala.fase === 'fim') {
-    const pos = posicaoMinha() + 1; const suspense = pos <= 3 && visto() < horaDe(pos - 1) + 1200 ? 'suspense' : '';
+    const pos = posicaoMinha() + 1; const suspense = pos <= 3 && visto() < horaDe(pos - 1) + 3500 ? 'suspense' : '';
     if (fimPorRevelar()) corpo = `<div class="palco">${figura(me.cor, 'min(230px, 30dvh)', 'danca')}<h2>Olha para a TV!</h2><p>O apresentador está a entregar os prémios. Será que levas alguma coisa?</p></div>`;
     else corpo = `<div class="palco">${reacao(me, pos === 1 ? 'vitoria' : pos <= 3 ? 'feliz' : 'normal')}<div class="grande">${pos}.º</div><h2>${pos === 1 ? 'Ganhaste!' : pos <= 3 ? 'Pódio!' : 'Fica para a próxima'}</h2>
       <p class="${suspense}">${me.pontos} pontos${pos <= 3 ? ` · levas ${PREMIO[premioDe(pos - 1)]}` : consoloDe(eu) ? ` · mas levas ${PREMIO[consoloDe(eu)]}` : ''}</p>${pos <= 3 || consoloDe(eu) ? `<img class="premio-img tel-premio ${suspense}" src="img/premio-${pos <= 3 ? premioDe(pos - 1) : consoloDe(eu)}.webp" alt="">` : ''}
@@ -1768,7 +1783,7 @@ function renderTel() {
       corpo = `<div class="palco"><h2>Tempo esgotado</h2></div>`;
     } else {
       let topoTel;
-      if (e.tipo === 'falta_de_luz') topoTel = `<h2>Faltou a luz!</h2><p>Ouve o apresentador e escolhe a letra.</p>`;
+      if (e.tipo === 'falta_de_luz') topoTel = `<h2>Faltou a luz!</h2><p>Lê a TV à luz da vela e escolhe a letra.</p>`;
       else if (e.tipo === 'diz_que_diz') topoTel = sala.distancia ? `<div class="pergunta-tel" id="dqd">${esc(palavrasDQD(p.texto, t).mostrado)}</div>` : `<h2>Diz que diz…</h2><p>A pergunta está a sair na TV. Arrisca quando souberes.</p>`;
       else topoTel = `<div class="pergunta-tel">${esc(p.texto)}</div>`;
       corpo = `<div class="palco">${topoTel}</div>${botoesResp(p, e)}`;
@@ -2027,7 +2042,7 @@ app.addEventListener('click', async (ev) => {
     } else if (acao === 'opcao-tv') {
       guardar(b.dataset.v, opcaoTV(b.dataset.v, true) ? '0' : '1');
       if (b.dataset.v === 'carrega.3d') { document.getElementById('mj-palco')?.remove(); palco = null; aAbrirPalco = null; abrirPalco(); }
-      if (b.dataset.v === 'carrega.voz' && opcaoTV('carrega.voz', true)) falar('Olá! Eu sou o vosso apresentador.');
+      if (b.dataset.v === 'carrega.voz' && opcaoTV('carrega.voz', true)) voz.diz(ctx(), ['ola'], { ja: true });
       render(true);
     } else if (acao === 'cor') {
       local.corEscolhida = local.escolheu = b.dataset.v;
@@ -2111,8 +2126,6 @@ app.addEventListener('click', async (ev) => {
     } else if (acao === 'roubar') {
       b.disabled = true;
       await sb.rpc('cr_roubar', { p_code: code, p_vitima: b.dataset.v });
-    } else if (acao === 'repetir') {
-      if (sala?.pergunta) falar(textoFalado(sala.pergunta));
     } else if (acao === 'outra') {
       await sb.rpc('cr_reiniciar', { p_code: code });
     } else if (acao === 'menu') {
@@ -2178,7 +2191,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else { vigiaTV(); telMjTick(); } apresFala(); somDoRespondente(); musicaTick(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else { vigiaTV(); telMjTick(); } vozTick(); somDoRespondente(); musicaTick(); }, 100);
   darSinal(true);
   if (modo === 'tv') setTimeout(() => abrirPalco()?.then((p) => p?.preparar()), 2500);
   setInterval(() => { darSinal(); canaisDaTV(); }, 1000);

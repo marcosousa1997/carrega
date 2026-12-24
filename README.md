@@ -13,7 +13,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 ## Rondas
 
 - No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.
-- Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (o apresentador lê a pergunta em voz alta).
+- Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (só se lê o que a luz da vela apanha).
 - Nas barracas, um minijogo a cada duas rondas (2 na partida curta, 3 na normal e 5 na longa): **Carrinhos de Choque**, **Estrado a Cair**, **Cinco na Grelha**, **Corta ao Meio**, **Foguete na Mão**, **Salto à Fogueira** e **Malha**. O primeiro ganha 500 pontos e o último zero.
 
 ## Extras
@@ -37,6 +37,11 @@ Quem carregou primeiro é decidido pelo instante do toque em cada telemóvel, co
 - Cada ronda e cada barraca começa com a explicação em três passos (ou com o exemplo do minijogo) e espera que quem tem o comando carregue em **Começar**, na TV ou no telemóvel. Se ninguém carregar, começa sozinha ao fim de 30 segundos. Qualquer pessoa pode pedir **Repetir**.
 - No fim de cada ronda o resultado também espera por **Próxima ronda**, no máximo 30 segundos. Dentro da ronda, as perguntas seguem sozinhas.
 - No Pau de Sebo quem acerta sobe sempre: 10 metros o mais rápido, 5 metros os outros. Quem erra ou não responde cai 25 metros.
+
+## Voz do apresentador
+
+- São 250 falas gravadas (`voz/*.mp3`, com as durações em `voz/lista.json`), feitas em elevenlabs.io com a voz Carlos - Radio Narrator. Só a TV fala. `voz.js` põe-nas em fila e encadeia-as; `vozTick()` e `vozFim()` em `app.js` escolhem o que dizer.
+- Quem tem o nome gravado é chamado pelo nome; os outros, e quem soa igual a outra pessoa na sala, pela personagem.
 
 ## Prémios
 
