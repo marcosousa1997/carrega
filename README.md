@@ -73,7 +73,7 @@ A cara muda com o que acontece: quem acerta festeja, quem erra desanima, quem é
 
 ## Minijogos em 3D
 
-- A TV corre o jogo (`mj/regras.js`) e desenha-o em 3D com three.js (`mj/cena3d.js`). Se o ecrã for lento, baixa primeiro a qualidade e depois passa sozinho à versão simples (`mj/cena2d.js`). No lobby há um botão para ligar ou desligar o 3D.
+- A TV corre o jogo (`mj/regras.js`) e desenha-o em 3D com three.js (`mj/cena3d.js`). O desenho usa os pontos reais do ecrã (numa TV Android a página diz ter 960×540, mas o ecrã tem 1920×1080). Se o ecrã for lento, baixa a nitidez aos poucos (900, 720 e 600 linhas) e só depois passa sozinho à versão simples (`mj/cena2d.js`); a nitidez que a TV aguentou fica guardada nela. No lobby há um botão para ligar ou desligar o 3D.
 - `?3d` no endereço obriga a ficar em 3D.
 - No telemóvel cada minijogo tem o seu comando (`mj/comando.js`): pedal, manípulo, botão, faca, foguete, fisga. As peças foram modeladas em 3D e estão em `img/` já como imagens, uma por cor. Durante a explicação dá para experimentar sem contar.
 - As personagens são os mesmos desenhos da TV com volume: `mj/pers/{cor}.webp` junta as cinco expressões, três figuras de costas e duas de perfil, e `mj/pers/relevo.bin` diz quanto cada ponto sai do papel. `mj/personagens.js` vira-as para onde vão (o lado esquerdo é o direito ao espelho) e dobra-as para andar, saltar, festejar e cair (cerca de 1500 triângulos cada).

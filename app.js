@@ -1,9 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=39';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=39';
+import * as voz from './voz.js?v=40';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=40';
 
-const VERSAO = 39;
+const VERSAO = 40;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -1497,6 +1497,8 @@ const MJ = {
 let palco = null; let aAbrirPalco = null;
 const mjTV = { seq: -1, inicio: 0, vivos: new Set(), ult: {}, res: null, enviado: 0, poll: 0, bip: 0 };
 const canaisTV = {};
+// até à versão 39 um ecrã lento ficava para sempre sem 3D; volta a tentar uma vez
+if (ler('carrega.3dv') == null) { if (modo !== 'jogador') { try { localStorage.removeItem('carrega.3d'); } catch {} guardar('carrega.3dv', '40'); } }
 const quer3D = () => opcaoTV('carrega.3d', true);
 function abrirPalco() {
   aAbrirPalco ||= import(`./mj/palco.js?v=${VERSAO}`).then((m) => {
@@ -1504,7 +1506,9 @@ function abrirPalco() {
       agora, cabDe, modo: quer3D() || params.has('3d') ? '3d' : '2d', fixo: params.has('3d'), forte: !UA_TV && !/Android/i.test(navigator.userAgent),
       som: (f, d = 0.09, tipo = 'triangle', vol = 0.12, ate) => { try { if (audio?.state !== 'running') return; const o = nota(f, audio.currentTime + 0.005, d, { tipo, vol }); if (ate) o.frequency.exponentialRampToValueAtTime(ate, audio.currentTime + d); } catch {} },
       diz: (id, p) => canaisTV[id]?.send({ type: 'broadcast', event: 'p', payload: { s: sala.seq, p } }),
-      acabou: (r) => { mjTV.res = r; mjTV.enviado = 0; }, lento: () => guardar('carrega.3d', '0'),
+      acabou: (r) => { mjTV.res = r; mjTV.enviado = 0; },
+      // a nitidez que esta TV aguentou da última vez; recomeça um degrau acima, para não ficar presa num mau dia
+      degrau: Math.max(0, (Number(ler('carrega.nitidez')) || 0) - 1), baixou: (n) => guardar('carrega.nitidez', String(n)),
     });
     return palco;
   }).catch((e) => { console.warn(e); aAbrirPalco = null; });

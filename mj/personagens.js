@@ -4,7 +4,7 @@ import * as T from './three.module.min.js';
 // altura de cada um em pé, para o nome ficar mesmo por cima da cabeça
 export const ALTURA = { azul: 0.95, laranja: 0.95, verde: 0.77, rosa: 0.92, lilas: 0.84, amarelo: 0.9, turquesa: 0.92, vermelho: 0.92 };
 const cache = {}; let relevo;
-const lerRelevo = () => (relevo ||= fetch('mj/pers/relevo.bin?v=39').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), z: new Uint8Array(b, 4 + n) }; }).catch((e) => { relevo = null; throw e; }));
+const lerRelevo = () => (relevo ||= fetch('mj/pers/relevo.bin?v=40').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), z: new Uint8Array(b, 4 + n) }; }).catch((e) => { relevo = null; throw e; }));
 
 // uma geometria por expressão: o desenho em relevo, só nos quadrados onde há tinta
 function insufla(R, folha, c) {
@@ -17,7 +17,7 @@ function insufla(R, folha, c) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(I); g.computeVertexNormals(); g.userData.fica = true; return g;
 }
 export function buscar(n) {
-  return (cache[n] ||= Promise.all([lerRelevo(), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=39`)]).then(([R, tex]) => {
+  return (cache[n] ||= Promise.all([lerRelevo(), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=40`)]).then(([R, tex]) => {
     tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const folha = R.p[n]; const geo = {}; folha.c.forEach((c) => { geo[c.e] = insufla(R, folha, c); }); return { geo, tex };
   }).catch((e) => { delete cache[n]; throw e; }));
 }
@@ -28,9 +28,10 @@ const DOBRA = `
   transformed.y += baixo * max(0.0, pe) * 0.075; transformed.z += baixo * pe * 0.12; transformed.x += uOnda * yy * yy + uGinga * sin(yy * 3.1416) ; transformed.z += uCurva * yy * yy;`;
 const junta = (m, u) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uPe, uOnda, uCurva, uGinga;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${DOBRA}`); m.userData.mais?.(s); }; return m; };
 function pele(tex, u) {
-  const m = new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, emissive: '#fff', emissiveMap: tex, emissiveIntensity: 0.5 });
+  const m = new T.MeshLambertMaterial({ map: tex, side: T.DoubleSide, alphaTest: 0.5, alphaToCoverage: true, emissive: '#fff', emissiveIntensity: 0.5 });
   // o desenho já traz a sua luz: a da cena só o molda, e um contorno claro destaca-o da noite
-  m.userData.mais = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float aroL = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.6); outgoingLight += vec3(0.75, 0.68, 0.95) * aroL * 0.16;\n#include <opaque_fragment>'); };
+  // lê o desenho uma só vez, puxado para o mais nítido (-0.5), e usa-o na cor e na luz própria
+  m.userData.mais = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 sampledDiffuseColor = texture2D(map, vMapUv, -0.5); diffuseColor *= sampledDiffuseColor;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= sampledDiffuseColor.rgb;').replace('#include <opaque_fragment>', 'float aroL = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.6); outgoingLight += vec3(0.75, 0.68, 0.95) * aroL * 0.16;\n#include <opaque_fragment>'); };
   return junta(m, u);
 }
 export function criar(n, h) {

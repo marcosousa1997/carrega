@@ -1,6 +1,6 @@
 // Versão simples (sem 3D) dos minijogos, para ecrãs que não aguentem a cena 3D. Desenha num canvas de 960×540.
-import { J } from './regras.js?v=39';
-import { PETISCOS, desenhaPetisco, desenhaFaca } from './petiscos.js?v=39';
+import { J } from './regras.js?v=40';
+import { PETISCOS, desenhaPetisco, desenhaFaca } from './petiscos.js?v=40';
 
 let c; const IMG = {}; const limita = (v, a, b) => Math.max(a, Math.min(b, v)); const acaso = (a, b) => a + Math.random() * (b - a);
 const img = (n) => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `img/${n}.webp`; } return IMG[n]; };
@@ -56,5 +56,7 @@ const D = {
 };
 export function criar2D(canvas) {
   c = canvas.getContext('2d');
-  return { modo: '2d', abre() {}, afasta() {}, medida(w) { canvas.width = Math.min(1280, Math.round(w)); canvas.height = Math.round(canvas.width * 9 / 16); }, quadro(id, t) { c.setTransform(canvas.width / 960, 0, 0, canvas.height / 540, 0, 0); D[id]?.(J.jogo, t); }, larga() {} };
+  let teto = 1920; let larg = 960; const poe = () => { canvas.width = Math.min(teto, Math.round(larg)); canvas.height = Math.round(canvas.width * 9 / 16); c.imageSmoothingQuality = 'high'; };
+  // w: largura em pontos reais do ecrã. menos(): num ecrã lento desenha com menos pontos, mas nunca abaixo de 1280
+  return { modo: '2d', abre() {}, afasta() {}, medida(w) { larg = w; poe(); }, menos() { if (teto <= 1280 || larg <= 1280) return false; teto = teto > 1600 ? 1600 : 1280; poe(); return true; }, quadro(id, t) { c.setTransform(canvas.width / 960, 0, 0, canvas.height / 540, 0, 0); D[id]?.(J.jogo, t); }, larga() {} };
 }

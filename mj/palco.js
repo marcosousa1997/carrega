@@ -1,5 +1,5 @@
 // Palco dos minijogos no ecrã principal: escolhe 3D ou versão simples, corre as regras, mostra pontos e fala com os telemóveis.
-import { J, comecar, avanca, toque } from './regras.js?v=39';
+import { J, comecar, avanca, toque } from './regras.js?v=40';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // o: { agora, som, cabDe, diz(id, painel), acabou(resultado), modo: '3d' | '2d', forte, lento() }
@@ -12,13 +12,13 @@ export function criarPalco(o) {
 
   async function preparar() {
     if (cena) return; const cv = document.createElement('canvas');
-    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=39'); cena = m.criar3D(cv, o.forte); }
-    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=39'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
+    try { if (modo !== '3d') throw new Error('2d'); const m = await import('./cena3d.js?v=40'); cena = m.criar3D(cv, o.forte, o.degrau); }
+    catch (e) { if (modo === '3d') console.warn('Sem 3D:', e); modo = '2d'; const n = document.createElement('canvas'); const m = await import('./cena2d.js?v=40'); cena = m.criar2D(n); lado.replaceChildren(n); el.dataset.modo = '2d'; medir(); return; }
     lado.replaceChildren(cv); el.dataset.modo = '3d'; medir();
   }
   let aPreparar = null; const pronto = () => (aPreparar ||= preparar());
-  async function passaA2D() { modo = '2d'; const velha = cena; cena = null; try { velha?.larga(); } catch {} o.lento?.(); aPreparar = null; await pronto(); if (vivo) { demo(fase === 'demo'); cena.abre(mj); } }
-  function medir() { if (!cena) return; if (cena.modo === '3d') cena.medida(innerWidth, innerHeight); else { const w = Math.min(innerWidth, innerHeight * 16 / 9); cena.medida(w); } }
+  async function passaA2D() { modo = '2d'; const velha = cena; cena = null; try { velha?.larga(); } catch {} aPreparar = null; await pronto(); if (vivo) { demo(fase === 'demo'); cena.abre(mj); } }
+  function medir() { if (!cena) return; if (cena.modo === '3d') cena.medida(innerWidth, innerHeight); else cena.medida(Math.min(innerWidth, innerHeight * 16 / 9) * Math.min(2, devicePixelRatio || 1)); }
   addEventListener('resize', medir);
 
   const mostra = (s, txt, cls) => { const k = `${txt}|${cls || ''}`; if (hud[s] === k) return; hud[s] = k; const e = $(s); e.innerHTML = txt; if (cls != null) e.className = `${s.slice(1)} ${cls}`; if (s === '.mj-msg' && txt) { e.classList.remove('bate'); void e.offsetWidth; e.classList.add('bate'); } };
@@ -31,12 +31,23 @@ export function criarPalco(o) {
   }
   function fala() { const hv = J.jogo.hud().v; J.gente.forEach((p, i) => { const x = J.jogo.fim() ? { m: 'Acabou!', s: 'Vamos ver os pontos…' } : { ...J.jogo.painel(p), v: hv[i] }; const k = JSON.stringify(x); const d = ditos[p.id]; if (d && d.k === k && performance.now() - d.t < 2500) return; ditos[p.id] = { k, t: performance.now() }; o.diz(p.id, x); }); }
 
+  // Ecrã lento? Baixa a nitidez um degrau de cada vez e só depois passa à versão simples.
+  // Se chegar ao fundo sem ganhar nada, o travão não é o desenho: volta à nitidez com que começou e fica por aí.
+  let topo = null; let firme = false;
+  function medeRitmo() {
+    const m = [...quadros].sort((a, b) => a - b)[quadros.length >> 1]; if (quadros.length < 45 && m < 0.05) return false; // a meio só decide se for mesmo lento
+    quadros = []; ritmo = Math.round(1 / m); if (m <= 0.036 || o.fixo) { topo = null; return false; }
+    if (cena.modo !== '3d') { cena.menos(); return false; }
+    const n = cena.nivel; if (!firme && cena.menos()) { topo ||= { m, n }; o.baixou?.(cena.nivel); return false; }
+    if (m > 0.055) { o.baixou?.(4); passaA2D(); return true; }
+    if (topo && m > topo.m * 0.85) { cena.vai(topo.n); o.baixou?.(topo.n); firme = true; } topo = null; return false;
+  }
+
   let pedido = 0;
   function quadro(ms) {
     if (!vivo) return; pedido = requestAnimationFrame(quadro); const real = Math.min(1, (ms - antes) / 1000 || 0); antes = ms; if (!cena) return;
     if (cena.morto) { passaA2D(); return; }
-    // ecrã lento? primeiro baixa a qualidade (bonecos de cartão em vez dos articulados), depois passa à versão simples
-    if (cena.modo === '3d' && real < 0.9) { quadros.push(real); if (quadros.length >= 45) { quadros.sort((a, b) => a - b); const m = quadros[22]; quadros = []; ritmo = Math.round(1 / m); if (m > 0.036 && !o.fixo) { if (cena.menos()) { if (cena.nivel === 0) cena.abre(mj); } else if (m > 0.055) { passaA2D(); return; } } } }
+    if (real < 0.9) { quadros.push(real); if (quadros.length === 20 || quadros.length >= 45) { if (medeRitmo()) return; } }
     if (fase === 'jogo' || fase === 'demo') { avanca(real); if (J.jogo.fim()) { if (fase === 'demo') { comecar(mj, J.gente, true); cena.abre(mj); } else { fase = 'fim'; pintaHud(); fala(); const r = J.jogo.resultado().map((x) => { const p = J.gente.find((q) => q.id === x.id); return p.fora ? { id: x.id, d: 'foi à bifana' } : { ...x, v: Number.isFinite(x.v) ? x.v : 0 }; }); setTimeout(() => o.acabou(r), 700); } } }
     if (jaT > 0) { jaT -= real; if (jaT <= 0) mostra('.mj-ja', ''); } pintaHud(); if (fase === 'jogo') fala();
     try { cena.quadro(mj, (ms - t0) / 1000, Math.min(0.05, real)); } catch (e) { console.warn(e); if (cena.modo === '3d') passaA2D(); }

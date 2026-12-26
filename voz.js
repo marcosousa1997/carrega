@@ -1,5 +1,5 @@
 // Voz do apresentador: falas gravadas em voz/*.mp3 (Carlos - Radio Narrator, ElevenLabs), encadeadas numa fila
-const V = '?v=39'; let lista = null; let a = null; let saida = null; const sons = {}; let fila = []; let toca = null; let ate = 0; let vez = 0;
+const V = '?v=40'; let lista = null; let a = null; let saida = null; const sons = {}; let fila = []; let toca = null; let ate = 0; let vez = 0;
 fetch(`voz/lista.json${V}`).then((r) => r.json()).then((l) => { lista = l; }, () => {});
 
 export const pronta = () => !!lista;

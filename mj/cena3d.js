@@ -1,8 +1,8 @@
 // Cenários 3D dos minijogos. Só desenha: o que se passa vem de regras.js.
 import * as T from './three.module.min.js';
-import { J } from './regras.js?v=39';
-import { contorno, pinta, PETISCOS } from './petiscos.js?v=39';
-import { ALTURA, buscar, criar, mexer, tingir } from './personagens.js?v=39';
+import { J } from './regras.js?v=40';
+import { contorno, pinta, PETISCOS } from './petiscos.js?v=40';
+import { ALTURA, buscar, criar, mexer, tingir } from './personagens.js?v=40';
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)); const ac = (a, b) => a + Math.random() * (b - a); const mistura = (a, b, k) => a + (b - a) * k;
 const CORES = ['#FFD45A', '#FF6B5E', '#5ED39A', '#6FA8FF', '#FF7EB6', '#FF9F4A'];
@@ -19,17 +19,13 @@ const caixa = (w, h, d, m, x, y, z) => malha(new T.BoxGeometry(w, h, d), m, x, y
 const cil = (r1, r2, h, m, x, y, z, s = 20) => malha(new T.CylinderGeometry(r1, r2, h, s), m, x, y, z);
 const planta = (o) => { o.traverse((x) => { if (x.isMesh && !x.userData.semSombra) { x.castShadow = !x.material.transparent; x.receiveShadow = true; } }); return o; };
 
-// A personagem: desenho com volume; com a qualidade no mínimo fica a imagem de cartão
-const silhueta = {}; const planoB = new T.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+// A personagem: desenho com volume e o nome por cima
 function boneco(p, h, nome = true) {
-  const n = J.cabDe(p.cor) || 'azul'; const g = new T.Group(); const rotulo = () => { if (nome) { const e = etiqueta(p.nome, p.cor, 0.34 * Math.max(0.8, h / 2)); e.position.y = h * ((ALTURA[n] || 0.95) + 0.05) + 0.2 * Math.max(1, h / 2); g.add(e); g.userData.etiqueta = e; } };
-  if (qual > 0) { const b = criar(n, h); g.add(b.raiz); g.userData = { b, h }; rotulo(); return g; }
-   const t = tex(`cab-${n}`); const frente = new T.MeshBasicMaterial({ map: t, alphaTest: 0.45, side: T.DoubleSide }); const m = new T.Mesh(planoB, frente); g.add(m);
-  const verso = new T.MeshBasicMaterial({ color: '#7A4A2B', alphaTest: 0.45, side: T.DoubleSide }); const tras = [1, 2, 3].map((k) => { const b = new T.Mesh(planoB, verso); b.position.z = -0.022 * k * h; g.add(b); return b; }); tras.forEach((b) => { b.visible = false; b.castShadow = true; });
-  const pronto = () => { const i = t.image; const w = (h * i.width) / i.height; for (const o of [m, ...tras]) o.scale.set(w, h, 1); if (!silhueta[n]) { const cv = document.createElement('canvas'); cv.width = i.width / 2; cv.height = i.height / 2; const c = cv.getContext('2d'); c.drawImage(i, 0, 0, cv.width, cv.height); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); silhueta[n] = new T.CanvasTexture(cv); } verso.map = silhueta[n]; verso.needsUpdate = true; tras.forEach((b) => { b.visible = true; }); };
-  m.scale.set(h * 0.6, h, 1); const espera = () => { if (t.image?.width) pronto(); else setTimeout(espera, 60); }; espera(); g.userData = { frente, h }; rotulo(); return g;
+  const n = J.cabDe(p.cor) || 'azul'; const g = new T.Group(); const b = criar(n, h); g.add(b.raiz); g.userData = { b, h };
+  if (nome) { const e = etiqueta(p.nome, p.cor, 0.34 * Math.max(0.8, h / 2)); e.position.y = h * ((ALTURA[n] || 0.95) + 0.05) + 0.2 * Math.max(1, h / 2); g.add(e); g.userData.etiqueta = e; }
+  return g;
 }
-const tinge = (b, cor) => (b.userData.b ? tingir(b.userData.b, cor) : b.userData.frente.color.set(cor)); const vivo3 = (b) => !!b.userData.b;
+const tinge = (b, cor) => tingir(b.userData.b, cor); const vivo3 = (b) => !!b.userData.b;
 const mexe = (b, t, dt, o) => { if (b.userData.b) mexer(b.userData.b, t, dt, o); };
 function letreiro(t, cor, fundo) { const cv = document.createElement('canvas'); const c = cv.getContext('2d'); const f = '800 60px "Bricolage Grotesque", system-ui, sans-serif'; c.font = f; const w = Math.ceil(c.measureText(t).width) + 56; cv.width = w; cv.height = 88; c.font = f; c.textAlign = 'center'; c.textBaseline = 'middle'; if (fundo) { c.fillStyle = fundo; c.beginPath(); c.roundRect(2, 4, w - 4, 80, 40); c.fill(); } else { c.lineJoin = 'round'; c.lineWidth = 14; c.strokeStyle = '#16133A'; c.strokeText(t, w / 2, 47); } c.fillStyle = cor; c.fillText(t, w / 2, 47); const x = new T.CanvasTexture(cv); x.colorSpace = T.SRGBColorSpace; return [x, w / 88]; }
 function etiqueta(t, cor, h, fundo = 'rgba(22,19,58,.82)') { const [x, a] = letreiro(t, cor, fundo); const s = new T.Sprite(new T.SpriteMaterial({ map: x, transparent: true, depthWrite: false, depthTest: false })); s.scale.set(h * a, h, 1); s.renderOrder = 9; return s; }
@@ -41,7 +37,7 @@ function brilho(cor, tam) { const s = new T.Sprite(new T.SpriteMaterial({ map: t
 // ---------- faíscas ----------
 const NP = 420; const part = { i: 0, vida: new Float32Array(NP), vel: new Float32Array(NP * 3), g: new Float32Array(NP) }; let pontos; const corT = new T.Color();
 function criaPontos() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(NP * 3).fill(-999), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(NP * 3), 3)); pontos = new T.Points(g, new T.PointsMaterial({ size: 0.34, map: texBrilho(), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); pontos.frustumCulled = false; pontos.renderOrder = 8; }
-function chispas(x, y, z, n, { v = 4, cor, vida = 0.8, g = 6, sobe = 0 } = {}) { const P = pontos.geometry.attributes.position; const C = pontos.geometry.attributes.color; if (qual < 1) n = Math.ceil(n / 2); for (let k = 0; k < n; k++) { const i = part.i = (part.i + 1) % NP; const a = Math.random() * 6.283; const b = Math.acos(ac(-1, 1)); const q = v * ac(0.35, 1); P.setXYZ(i, x, y, z); part.vel[i * 3] = Math.sin(b) * Math.cos(a) * q; part.vel[i * 3 + 1] = Math.cos(b) * q + sobe; part.vel[i * 3 + 2] = Math.sin(b) * Math.sin(a) * q; part.vida[i] = vida * ac(0.6, 1.2); part.g[i] = g; corT.set(cor || CORES[Math.floor(Math.random() * 6)]); C.setXYZ(i, corT.r, corT.g, corT.b); } C.needsUpdate = true; }
+function chispas(x, y, z, n, { v = 4, cor, vida = 0.8, g = 6, sobe = 0 } = {}) { const P = pontos.geometry.attributes.position; const C = pontos.geometry.attributes.color; for (let k = 0; k < n; k++) { const i = part.i = (part.i + 1) % NP; const a = Math.random() * 6.283; const b = Math.acos(ac(-1, 1)); const q = v * ac(0.35, 1); P.setXYZ(i, x, y, z); part.vel[i * 3] = Math.sin(b) * Math.cos(a) * q; part.vel[i * 3 + 1] = Math.cos(b) * q + sobe; part.vel[i * 3 + 2] = Math.sin(b) * Math.sin(a) * q; part.vida[i] = vida * ac(0.6, 1.2); part.g[i] = g; corT.set(cor || CORES[Math.floor(Math.random() * 6)]); C.setXYZ(i, corT.r, corT.g, corT.b); } C.needsUpdate = true; }
 function movePontos(dt) { const P = pontos.geometry.attributes.position; const C = pontos.geometry.attributes.color; let ha = false; for (let i = 0; i < NP; i++) { if (part.vida[i] <= 0) continue; ha = true; part.vida[i] -= dt; if (part.vida[i] <= 0) { P.setY(i, -999); continue; } part.vel[i * 3 + 1] -= part.g[i] * dt; P.setXYZ(i, P.getX(i) + part.vel[i * 3] * dt, P.getY(i) + part.vel[i * 3 + 1] * dt, P.getZ(i) + part.vel[i * 3 + 2] * dt); if (part.vida[i] < 0.3) { const k = 1 - dt * 5; C.setXYZ(i, C.getX(i) * k, C.getY(i) * k, C.getZ(i) * k); } } if (ha) { P.needsUpdate = true; C.needsUpdate = true; } }
 
 // ---------- a feira à volta ----------
@@ -178,22 +174,28 @@ C3.malha = {
 };
 
 // ---------- montagem ----------
-const limpa = (g) => { g.traverse((o) => { if (o.geometry && o.geometry !== planoB && !o.geometry.userData.fica) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (o.isSprite && m.map && m.map !== TEX.brilho) m.map.dispose(); m.dispose(); } }); g.clear(); };
-export function criar3D(canvas, forte) {
-  R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); qual = forte ? 2 : 1; R.outputColorSpace = T.SRGBColorSpace; cena = new T.Scene(); cena.background = new T.Color('#14113A'); cena.fog = new T.Fog('#14113A', 20, 42); cam = new T.PerspectiveCamera(40, 16 / 9, 0.1, 80);
+const limpa = (g) => { g.traverse((o) => { if (o.geometry && !o.geometry.userData.fica) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (o.isSprite && m.map && m.map !== TEX.brilho) m.map.dispose(); m.dispose(); } }); g.clear(); };
+// Linhas com que a cena é desenhada, do mais nítido para o mais leve. Nas TV Android o ecrã diz ter metade dos pontos que tem (960×540 numa TV de 1080), por isso conta-se em pontos reais
+const LINHAS = [1080, 900, 720, 600];
+export function criar3D(canvas, forte, degrau0 = 0) {
+  R = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); qual = forte ? 2 : 1; let degrau = Math.max(forte ? 0 : 1, Math.min(LINHAS.length - 1, degrau0)); R.outputColorSpace = T.SRGBColorSpace; cena = new T.Scene(); cena.background = new T.Color('#14113A'); cena.fog = new T.Fog('#14113A', 20, 42); cam = new T.PerspectiveCamera(40, 16 / 9, 0.1, 80);
   cena.add(new T.HemisphereLight('#FFF0D6', '#4A3F9A', 2.1)); const sol = new T.DirectionalLight('#FFE3B0', 2); sol.position.set(-6, 13, 8); cena.add(sol, sol.target); if (qual === 2) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -12, right: 12, top: 12, bottom: -14, near: 1, far: 40 }); sol.shadow.bias = -0.0008; sol.shadow.normalBias = 0.03; }
   criaFeira(); criaPontos(); grupo = new T.Group(); cena.add(feira, grupo, pontos); let morto = false; let recuo = false; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); morto = true; });
-  const razao = () => (qual === 2 ? Math.min(1.75, devicePixelRatio || 1) : qual === 1 ? 1 : 0.68);
+  const razao = () => Math.min(devicePixelRatio || 1, LINHAS[degrau] * Math.sqrt(16 / 9 / (W * H)));
   const poe = () => { R.setPixelRatio(razao()); R.setSize(W, H, false); cam.aspect = W / H; const largo = W / H; cam.fov = largo >= 1.7 ? 40 : 2 * Math.atan(Math.tan(0.349) * (1.7778 / largo)) * 57.2958; if (recuo) cam.setViewOffset(W, H, -W * 0.115, 0, W * 1.23, H * 1.23); else cam.clearViewOffset(); cam.updateProjectionMatrix(); };
   return {
-    modo: '3d', get morto() { return morto; }, get nivel() { return qual; },
+    modo: '3d', get morto() { return morto; }, get nivel() { return degrau; }, get linhas() { return canvas.height; },
     abre(id) { limpa(grupo); for (const k of ['fl', 'caiu']) delete C3[id][k]; feira.position.set(0, 0, 0); agora = C3[id]; feira.userData.fios.visible = ['corte', 'foguete', 'fogueira'].includes(id); part.vida.fill(0); pontos.geometry.attributes.position.array.fill(-999); pontos.geometry.attributes.position.needsUpdate = true; tremor = 0; const c = J.gente.length > 4 && agora.camG ? agora.camG : agora.cam; camPos.set(...c[0]); camAlvo.set(...c[1]); agora.monta(J.jogo); },
     medida(w, h) { W = w; H = h; poe(); },
     aquece(cores) { for (const c of cores) buscar(J.cabDe(c) || 'azul').catch(() => {}); },
     // enquanto a regra está no ecrã, a cena encolhe para cima do cartão
     afasta(s) { if (recuo !== s) { recuo = s; poe(); } },
     // baixa a qualidade; devolve falso quando já não há por onde baixar
-    menos() { if (qual <= 0) return false; qual = qual === 2 ? 1 : 0; R.shadowMap.enabled = false; cena.traverse((o) => { if (o.isDirectionalLight) o.castShadow = false; if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); poe(); return true; },
+    menos() {
+      if (qual === 2) { qual = 1; R.shadowMap.enabled = false; cena.traverse((o) => { if (o.isDirectionalLight) o.castShadow = false; if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); return true; }
+      const antes = razao(); while (degrau < LINHAS.length - 1) { degrau++; if (razao() < antes) { poe(); return true; } } return false;
+    },
+    vai(n) { degrau = n; poe(); },
     quadro(id, t, dt) { if (!agora) return; agora.anda(J.jogo, t, dt); movePontos(dt); tremor = Math.max(0, tremor - dt * 1.3); const s = tremor * tremor * 1.6; cam.position.set(camPos.x + Math.sin(t * 0.5) * 0.12 + ac(-s, s), camPos.y + ac(-s, s), camPos.z); cam.lookAt(camAlvo.x, camAlvo.y, camAlvo.z); feira.userData.luz.material.color.set('#FFD97A').multiplyScalar(0.86 + 0.14 * Math.sin(t * 2.2)); R.render(cena, cam); },
     larga() { limpa(grupo); agora = null; }, desenhos: () => R.info.render,
   };
