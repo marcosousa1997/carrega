@@ -1,6 +1,6 @@
 // Comandos dos minijogos no telemóvel: uma peça própria para cada jogo, sempre com o mesmo esqueleto (mostrador, cena, comando, dica).
 // Tudo o que mexe aqui é imediato e só do telemóvel; quem manda no jogo é a TV.
-import { desenhaPetisco, faca, meio } from './petiscos.js?v=40';
+import { desenhaPetisco, faca, fotoDe } from './petiscos.js?v=41';
 
 const GIRO = 3.1; // voltas do carrinho, igual a regras.js
 const IMG = {}; const img = (n) => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `img/${n}.webp`; } return IMG[n]; };
@@ -11,7 +11,7 @@ const POSES = ['c', 'd', 'b', 'e', 't'];
 export const dedo = { t: -9999, preme: false, dir: 'c', dirT: 0, puxa: null, lanca: null, max: 150 };
 let carro = null; let ultimoG = ''; let chaoX = 0; let chaoY = 0; let antes = 0; let vivo = false; let ler = () => null;
 
-export function preparar(cab) { for (const n of [`botao-${cab}`, `manipulo-${cab}`, `carro-${cab}`, `disco-${cab}`, `cab-${cab}-feliz`, `cab-${cab}-triste`, `cab-${cab}-corre`, `cab-${cab}-salta`, 'botao-amarelo', 'botao-vermelho', 'pedal', 'foguete3d', 'tabua', 'faca3d', 'balcao']) img(n); }
+export function preparar(cab) { for (const n of [`botao-${cab}`, `manipulo-${cab}`, `carro-${cab}`, `disco-${cab}`, `cab-${cab}-feliz`, `cab-${cab}-triste`, `cab-${cab}-corre`, `cab-${cab}-salta`, 'botao-amarelo', 'botao-vermelho', 'pedal', 'foguete3d', 'tabua', 'faca3d', 'balcao']) img(n); for (let k = 0; k < 4; k++) fotoDe(k); }
 
 const CENA = {
   carrinhos: (p, c) => `<div class="cmd-cena cmd-chao" id="cmd-chao"><div class="cmd-carro" id="cmd-carro"><i></i><img src="img/carro-${c}.webp" alt=""></div><img class="cmd-cara" src="img/cab-${c}-cara.webp" alt=""></div>`,
@@ -62,9 +62,9 @@ const VIVE = {
     const tb = img('tabua'); if (tb.naturalWidth) { const bw = W * 1.42; const bh = bw * tb.naturalHeight / tb.naturalWidth; g.drawImage(tb, X - bw * 0.485, Y + W * 0.17 - bh * 0.38, bw, bh); }
     const z = (x.agora - (p.z0 ?? 0)) / 1000; const s = desde(); let u = p.u; if (u == null && s < (x.treino ? 1.1 : 1.6) && dedo.u != null && dedo.k === `${k}:${p.z0 ?? 0}`) u = dedo.u;
     if (u != null) {
-      const cai = lim(s / 0.09, 0, 1); const ab = lim((s - 0.09) / 0.22, 0, 1); const e = W * 0.035 * ab; desenhaPetisco(g, k, X, Y, W, 0, u, -e, -0.05 * ab); desenhaPetisco(g, k, X, Y, W, u, 1, e, 0.05 * ab); brilho(g, X, Y, W);
+      const cai = lim(s / 0.09, 0, 1); const ab = lim((s - 0.09) / 0.22, 0, 1); const e = W * 0.035 * ab; desenhaPetisco(g, k, X, Y, W, 0, u, -e, -0.05 * ab); if (!desenhaPetisco(g, k, X, Y, W, u, 1, e, 0.05 * ab)) brilho(g, X, Y, W);
       if (s < 0.75) lamina(g, X + (u - 0.5) * W, Y - W * 0.06 + W * 0.26 * cai - (s > 0.3 ? (s - 0.3) * W * 2.6 : 0), W);
-    } else { desenhaPetisco(g, k, X, Y, W); brilho(g, X, Y, W); lamina(g, X + (faca(k, z, p.fz ?? 0) - 0.5) * W, Y - W * 0.06, W); }
+    } else { if (!desenhaPetisco(g, k, X, Y, W)) brilho(g, X, Y, W); lamina(g, X + (faca(k, z, p.fz ?? 0) - 0.5) * W, Y - W * 0.06, W); }
   },
   foguete(x) { const el = $('cmd-fog'); if (!el || x.p.off) return; const foi = desde() < (x.treino ? 1.3 : 1.6); if (el.classList.contains('foi') !== foi) el.classList.toggle('foi', foi); },
   fogueira(x) { const el = $('cmd-boneco'); if (!el || x.p.e === 'fora') return; const k = desde() / 0.62; const a = k > 0 && k < 1 ? 4 * k * (1 - k) : 0; el.style.transform = `translateY(${-a * 22}%) rotate(${a ? -5 : 2.5 * Math.sin(performance.now() / 70)}deg)`; const src = `img/cab-${x.cab}-${a ? 'salta' : 'corre'}.webp`; if (el.getAttribute('src') !== src) el.setAttribute('src', src); },

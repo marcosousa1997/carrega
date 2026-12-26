@@ -4,7 +4,7 @@ import * as T from './three.module.min.js';
 // altura de cada um em pé, para o nome ficar mesmo por cima da cabeça
 export const ALTURA = { azul: 0.95, laranja: 0.95, verde: 0.77, rosa: 0.92, lilas: 0.84, amarelo: 0.9, turquesa: 0.92, vermelho: 0.92 };
 const cache = {}; let relevo;
-const lerRelevo = () => (relevo ||= fetch('mj/pers/relevo.bin?v=40').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), z: new Uint8Array(b, 4 + n) }; }).catch((e) => { relevo = null; throw e; }));
+const lerRelevo = () => (relevo ||= fetch('mj/pers/relevo.bin?v=41').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), z: new Uint8Array(b, 4 + n) }; }).catch((e) => { relevo = null; throw e; }));
 
 // uma geometria por expressão: o desenho em relevo, só nos quadrados onde há tinta
 function insufla(R, folha, c) {
@@ -17,7 +17,7 @@ function insufla(R, folha, c) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(I); g.computeVertexNormals(); g.userData.fica = true; return g;
 }
 export function buscar(n) {
-  return (cache[n] ||= Promise.all([lerRelevo(), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=40`)]).then(([R, tex]) => {
+  return (cache[n] ||= Promise.all([lerRelevo(), new T.TextureLoader().loadAsync(`mj/pers/${n}.webp?v=41`)]).then(([R, tex]) => {
     tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; const folha = R.p[n]; const geo = {}; folha.c.forEach((c) => { geo[c.e] = insufla(R, folha, c); }); return { geo, tex };
   }).catch((e) => { delete cache[n]; throw e; }));
 }
