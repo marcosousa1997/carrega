@@ -1,9 +1,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=38';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=38';
+import * as voz from './voz.js?v=39';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=39';
 
-const VERSAO = 38;
+const VERSAO = 39;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -52,7 +52,7 @@ const TIPOS = {
 // O que se explica no início de cada ronda, em três passos
 const PASSOS = {
   aquecimento: ['Lê a pergunta na TV.', 'Toca na cor da tua resposta no telemóvel.', 'Cada certa vale 100 pontos. Errar não tira nada.'],
-  campainha: ['Quem souber carrega primeiro na campainha.', 'Só essa pessoa responde, em 8 segundos.', 'Certo dá 200. Errado tira 100 e ficas de fora dessa pergunta.'],
+  campainha: ['Quem souber carrega primeiro na campainha.', 'Só essa pessoa responde, em 4 segundos.', 'Certo dá 200. Errado tira 100 e ficas de fora dessa pergunta.'],
   dedo_rapido: ['Todos respondem no telemóvel.', 'A pressa conta: o primeiro certo ganha 500, o segundo 400, o terceiro 300…', 'Errar não tira nada.'],
   diz_que_diz: ['Primeiro vês as respostas. A pergunta sai palavra a palavra.', 'Responde assim que perceberes qual é.', 'Quanto mais cedo, mais vale: até 500. Errar tira 100.'],
   desfolhada: ['Lê a pergunta e as quatro opções.', 'As opções erradas vão caindo com o tempo.', 'Com 4 opções vale 400, com 3 vale 250 e com 2 vale 100. Errar tira 100.'],
@@ -63,8 +63,8 @@ const PASSOS = {
   partida: ['Todos respondem. Certo vale 200.', 'Quem acertar mais depressa prega uma partida a alguém.', 'Na pergunta seguinte, a vítima fica com os botões trocados ou uma opção tapada.'],
   a_olho: ['A resposta é um número. Escreve o teu palpite.', 'Os três mais perto ganham 300, 200 e 100.', 'Quem acertar em cheio leva 500.'],
   procissao: ['Aparecem quatro coisas fora de ordem.', 'Toca-lhes no telemóvel pela ordem certa.', 'O primeiro a acertar ganha 500, o segundo 400, o terceiro 300…'],
-  baile: ['A TV toca um bocadinho de uma música.', 'Quem a reconhecer carrega na campainha e escolhe qual é.', 'Certo dá 200. Errado tira 100.'],
-  risca: ['O apresentador vai desenhando traço a traço.', 'Quem adivinhar carrega na campainha e escolhe o que é.', 'Certo dá 200. Errado tira 100.'],
+  baile: ['A TV toca um bocadinho de uma música.', 'Quem a reconhecer carrega na campainha e escolhe qual é, em 4 segundos.', 'Certo dá 200. Errado tira 100.'],
+  risca: ['O apresentador vai desenhando traço a traço.', 'Quem adivinhar carrega na campainha e escolhe o que é, em 4 segundos.', 'Certo dá 200. Errado tira 100.'],
   pau_de_sebo: ['Os pontos passaram a metros no mastro. Ganha quem ficar mais alto!', 'Quem acerta sobe: 10 metros o mais rápido, 5 metros os outros.', 'Quem erra ou não responde cai 25 metros. No chão, sais.'],
 };
 const PREMIO = {
@@ -1364,7 +1364,7 @@ function atualizarTempos() {
     let fim = sala.fecha_em, ini = sala.abre_em;
     if (sala.fase === 'minijogo' && e.ver_ate) { if (t < e.ver_ate) fim = e.ver_ate; else ini = e.ver_ate; }
     if (e.tipo === 'rifa' && e.pergunta_em) ini = e.pergunta_em;
-    if (e.respondente && e.resposta_ate) { fim = e.resposta_ate; ini = e.resposta_ate - 8000; }
+    if (e.respondente && e.resposta_ate) { fim = e.resposta_ate; ini = e.resposta_ate - 4000; }
     const resto = Math.max(0, fim - t);
     barra.style.width = `${Math.min(100, (resto / Math.max(1, fim - ini)) * 100)}%`;
     if (seg) seg.textContent = `${Math.ceil(resto / 1000)} s`;
