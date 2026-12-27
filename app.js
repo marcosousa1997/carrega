@@ -1,9 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=41';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=41';
+import * as voz from './voz.js?v=42';
+import { PIADAS, REMATE, BOCAS } from './piadas.js?v=42';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=42';
 
-const VERSAO = 41;
+const VERSAO = 42;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -256,6 +257,7 @@ function prepararCortina() {
   local.cortina = ['cortina', 'cortina-sanefa', 'cortina-boca', 'foco', 'podio'].map((n) => { const im = new Image(); im.src = `img/${n}.webp`; return im; });
 }
 function poseApres() {
+  if (modo === 'tv' && cena.txt && !sala?.pausa && sala?.fase !== 'fim') return 'feliz';
   if (!sala || sala.fase === 'espera') return 'normal';
   const e = sala.estado || {};
   const t = agora();
@@ -443,7 +445,8 @@ function vozResultado(e) {
   else if (!TODOS(e.tipo)) l = [sorte('ninguem', 'errado3')];
   else if (n > 1 && n === jogadores.length) l = ['todos'];
   else { const g = Object.entries(e.ganhos || {}).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]); const m = n === 1 ? e.acertaram[0] : g.length && g[0][1] > (g[1]?.[1] || 0) ? g[0][0] : ''; l = m ? [chamar1(m), certo] : [certo]; }
-  if (fimDeRonda() && !fimDoJogo() && !sala.pausa) l.push(sala.ronda % 2 ? 'fimronda1' : 'fimronda2');
+  const g = gracaDoResultado(); if (g && voz.ha(g.k)) l = g.k === 'q-tres' ? [certo, chamar1(g.id), g.k] : [g.k];
+  if (fimDeRonda() && !fimDoJogo() && !sala.pausa && !vemPiada()) l.push(sala.ronda % 2 ? 'fimronda1' : 'fimronda2');
   return l;
 }
 function vozTick() {
@@ -464,7 +467,7 @@ function vozTick() {
   } else if (sala.fase === 'pergunta' && t >= sala.abre_em) {
     if (e.tipo === 'risca') uma(`des:${sala.seq}`, () => diz(['desenho']));
     if (e.tipo === 'sardinha') uma(`sard:${sala.seq}`, () => diz([chamar1(e.portador), 'fala2']));
-    if (e.ultimo_erro) uma(`erro:${sala.seq}:${e.ultimo_erro.jogador}`, () => diz([sorte('errado1', 'errado2', 'errado3')], { ja: true }));
+    if (e.ultimo_erro) uma(`erro:${sala.seq}:${e.ultimo_erro.jogador}`, () => { const q = dedoRapido(e); diz([voz.ha(q) ? q : sorte('errado1', 'errado2', 'errado3')], { ja: true }); });
     if (e.respondente) uma(`resp:${sala.seq}:${e.respondente}`, () => diz([chamar1(e.respondente), sorte('fala1', 'fala2', 'fala3')], { ja: !e.ultimo_erro, espera: e.ultimo_erro ? 0 : 450 }));
   } else if (sala.fase === 'resultado') {
     uma(`res:${sala.seq}`, () => diz(vozResultado(e), { ja: true, espera: 350, prazo: 5000 }));
@@ -474,6 +477,77 @@ function vozTick() {
   }
   if (vozPausa && !sala.pausa) { vozPausa = false; if (sala.fase !== 'fim') diz(['volta'], { ja: true }); }
 }
+// ---------- Piadas do apresentador (só no ecrã principal) ----------
+const comGraca = () => modo === 'tv' && opcaoTV('carrega.graca', true);
+const graca = { sala: '', seq: -1, k: '', id: '', seguidas: {}, visados: new Set() };
+// a boca certa para o que acabou de acontecer, ou nada (a maior parte das vezes)
+function gracaDoResultado() {
+  if (!comGraca() || sala?.fase !== 'resultado') return null;
+  if (graca.sala !== code) Object.assign(graca, { sala: code, seq: -1, seguidas: {}, visados: new Set() });
+  const e = sala.estado || {};
+  if (graca.seq !== sala.seq) {
+    graca.seq = sala.seq; graca.k = ''; graca.id = '';
+    const certos = jogadores.filter((j) => e.vencedor === j.id || (e.acertaram || []).includes(j.id) || (e.ganhos || {})[j.id] > 0);
+    if (e.tipo === 'sardinha') { if (e.queimou) graca.k = Math.random() < 0.5 ? 'q-queimou' : ''; } else if (e.tipo !== 'minijogo' && e.tipo !== 'pau_de_sebo') {
+      for (const j of jogadores) graca.seguidas[j.id] = certos.includes(j) ? (graca.seguidas[j.id] || 0) + 1 : 0;
+      const tres = certos.filter((j) => graca.seguidas[j.id] === 3);
+      if (tres.length === 1 && jogadores.length > 1) { graca.k = 'q-tres'; graca.id = tres[0].id; } else if (sala.seq % 2 && !fimDeRonda()) {
+        if (!certos.length && TODOS(e.tipo) && e.respondidos) graca.k = sorte('q-ning1', 'q-ning2', 'q-ning3');
+        else if (!certos.length && CAMP(e.tipo) && !(e.bloqueados || []).length && local.semMusica !== sala.seq) graca.k = 'q-grilos';
+        else if (certos.length > 1 && certos.length === jogadores.length) graca.k = sorte('q-todos1', 'q-todos2');
+      }
+    }
+  }
+  return graca.k ? graca : null;
+}
+// quem carrega na campainha quase antes de ler e depois falha
+let dedo1 = '';
+const dedoRapido = (e) => { const o = (e.ordem || []).find((x) => x.id === e.ultimo_erro?.jogador); if (!comGraca() || !o || o.ms > 1800) return ''; if (!dedo1.startsWith(`${sala.seq}:${o.id}:`)) dedo1 = `${sala.seq}:${o.id}:${sorte('q-dedo1', 'q-dedo2')}`; return dedo1.split(':')[2]; };
+// no fim das rondas ímpares conta uma piada; nas outras mete-se com quem vai à frente ou atrás
+const vemPiada = () => comGraca() && sala.estado?.tipo !== 'minijogo' && sala.ronda % 2 === 0;
+function bocaDoFim() {
+  const e = sala.estado || {}; const ok = (j) => j && !j.ausente && !graca.visados.has(j.id);
+  if (e.tipo === 'minijogo') { const m = (e.mj_res || []).filter((r) => !r.pts).map((r) => jogadores.find((j) => j.id === r.id)).filter(ok); return m.length && Math.random() < 0.6 ? ['q-mj', m[Math.floor(Math.random() * m.length)].id] : null; }
+  const o = ordenar(jogadores).filter((j) => !j.ausente); const n = o.length; if (n < 3) return null; const l = [];
+  if (o[0].pontos > 0 && o[0].pontos === o[1].pontos) l.push(['q-empate', '']);
+  if (o[0].pontos - o[1].pontos >= 500 && ok(o[0])) l.push([sorte('q-frente1', 'q-frente2'), o[0].id]);
+  if (o[n - 1].pontos < o[n - 2].pontos && ok(o[n - 1])) l.push([sorte('q-ultimo1', 'q-ultimo2', 'q-ultimo3'), o[n - 1].id]);
+  return l.length ? l[Math.floor(Math.random() * l.length)] : null;
+}
+// cada piada só volta depois de todas terem sido contadas nesta TV
+function escolhePiada() {
+  let ja = []; try { ja = JSON.parse(ler('carrega.piadas') || '[]'); } catch {}
+  let l = PIADAS.filter((p) => !ja.includes(p[0])); if (!l.length) { ja = ja.slice(-3); l = PIADAS.filter((p) => !ja.includes(p[0])); }
+  const g = comVoz() ? l.filter((p) => voz.ha(p[0])) : []; if (g.length) l = g;
+  const p = l[Math.floor(Math.random() * l.length)]; guardar('carrega.piadas', JSON.stringify([...ja, p[0]])); return p;
+}
+const cena = { ch: '', desde: 0, vezes: 0, n: 0, txt: '', a: '', b: '', remate: 0, acaba: 0 };
+function conta(a, b, ks, seg) {
+  const t = Date.now(); const D = comVoz() && ks.every((k) => voz.ha(k)) && diz(ks, { prazo: 6000 }) ? ks.reduce((x, k) => x + voz.dura(k), 0) * 1000 : 0;
+  Object.assign(cena, { a, b, remate: b ? t + (D ? (seg ? seg * 1000 : (D * a.length) / (a.length + b.length)) : Math.max(2400, a.length * 60)) : 0 }); cena.acaba = Math.max(t + D + 3500, (cena.remate || t) + 6000); cena.vezes += 1;
+}
+function piadaTick() {
+  if (modo !== 'tv' || !sala) return; const t = Date.now(); const fim = sala.fase === 'resultado' && !porEscolher(sala.estado || {});
+  const onde = !comGraca() ? '' : sala.fase === 'espera' ? 'lobby' : fim && sala.pausa ? 'pausa' : fim && fimDeRonda() && !fimDoJogo() ? 'ronda' : '';
+  const ch = onde && `${code}:${onde}:${sala.seq}`;
+  if (ch !== cena.ch) { Object.assign(cena, { ch, desde: t, vezes: 0, n: 0, a: '', b: '', txt: '', acaba: 0 }); }
+  if (onde === 'lobby' && jogadores.length !== cena.n) { cena.n = jogadores.length; cena.desde = t; }
+  if (onde && !cena.a && !voz.fala()) {
+    const calma = t - Math.max(cena.desde, cena.acaba);
+    if (onde === 'ronda' ? cena.feita !== ch && calma > 2600 : cena.vezes < 4 && calma > (cena.vezes ? 40000 : onde === 'lobby' ? 25000 : 9000) && !(onde === 'lobby' && (!jogadores.length || local.casaAberta)) && !(onde === 'pausa' && !presentes().length)) {
+      if (onde === 'ronda') cena.feita = ch;
+      if (onde !== 'ronda' || vemPiada()) { const p = escolhePiada(); conta(p[1], p[2], [p[0]], REMATE[p[0]]); } else { const q = bocaDoFim(); if (q) { if (q[1]) graca.visados.add(q[1]); conta((q[1] ? `${nomeDe(q[1])}! ` : '') + BOCAS[q[0]], '', [q[1] ? chamar1(q[1]) : '', q[0]].filter(Boolean)); } }
+    }
+  }
+  if (cena.a && t > cena.acaba) Object.assign(cena, { a: '', b: '' });
+  const txt = (!cena.a ? '' : cena.b && t >= cena.remate ? `${cena.a} ${cena.b}` : cena.a).replace(/-/g, '\u2011'); // hífen que não parte a linha
+  if (txt === cena.txt) return; cena.txt = txt;
+  const caixa = app.querySelector('.pausa-tv .extra') || app.querySelector('.mj .extra'); if (caixa) { caixa.hidden = !txt; caixa.lastElementChild.textContent = txt; }
+  const f = document.getElementById('apres-frase'); if (f && onde !== 'pausa' && sala.fase !== 'fim') { f.textContent = fraseTV(); const i = f.parentElement.querySelector('.apres-img'); const pose = txt ? 'feliz' : poseApres(); if (i && i.dataset.pose !== pose) { i.dataset.pose = pose; i.src = `img/ap-${pose}.webp`; } }
+}
+const fraseTV = () => (cena.txt && !sala.pausa ? cena.txt : sala.fase === 'espera' ? fraseLobby() : fraseApres());
+const balaoExtra = () => `<div class="apres extra" ${cena.txt ? '' : 'hidden'}>${apres('feliz')}<div class="balao">${esc(cena.txt)}</div></div>`;
+
 // na entrega dos prémios, cada etapa tem a sua fala; um prémio ainda sem gravação leva só as palmas
 const falaPremio = (p) => (voz.ha(`p-${p}`) ? `p-${p}` : 'palmas');
 function vozFim(etapa) {
@@ -884,7 +958,7 @@ function pausaTV() {
   const quem = jogadores.find((j) => j.id === sala.chefe)?.nome;
   if (jogadores.length && !presentes().length) return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Foram todos à bifana!</h2><p>O jogo espera. Voltem a abrir a página no telemóvel.</p>${saidasTV(false)}</div>`;
   return `<div class="pausa-tv"><img class="pausa-bifana" src="img/bifana.webp" alt="" draggable="false"><h2>Pausa para a bifana</h2>
-    <p>${quem ? `Continuamos quando ${esc(quem)} carregar em Continuar.` : 'Continuamos já a seguir.'}</p>${saidasTV(true)}</div>`;
+    <p>${quem ? `Continuamos quando ${esc(quem)} carregar em Continuar.` : 'Continuamos já a seguir.'}</p>${saidasTV(true)}${balaoExtra()}</div>`;
 }
 function saidasTV(continuar) {
   if (!podeTerminar()) return '';
@@ -905,15 +979,19 @@ function renderTV() {
   return tvJogo();
 }
 
+function fraseLobby() {
+  const n = jogadores.length;
+  const fugidos = jogadores.filter((j) => j.ausente);
+  return fugidos.length === 1 ? `${fugidos[0].nome} foi buscar uma bifana. Já volta!` : fugidos.length ? `${fugidos.length} foram buscar bifanas. Esperamos?` : !n ? 'Bem-vindos ao arraial! Entrem com o telemóvel.' : n === 1 ? `${jogadores[0].nome} já cá está. Quem vem a seguir?`
+    : n >= 8 ? 'Casa cheia! Bora começar.' : boca([`Já cá estão ${n}. Quem falta chegar?`, `${n} no arraial! Ainda cabem mais ${8 - n}.`, `Somos ${n}. Chamem a vizinha!`], n);
+}
+
 function tvLobby() {
   const link = `${location.origin}${location.pathname}?sala=${code}`;
   const dur = sala.duracao;
   const livres = CORES.filter((c) => !jogadores.some((j) => String(j.cor).toUpperCase() === c)).slice(0, Math.max(0, 8 - jogadores.length));
   const chefe = jogadores.find((j) => j.id === sala.chefe);
   const n = jogadores.length;
-  const fugidos = jogadores.filter((j) => j.ausente);
-  const frase = fugidos.length === 1 ? `${fugidos[0].nome} foi buscar uma bifana. Já volta!` : fugidos.length ? `${fugidos.length} foram buscar bifanas. Esperamos?` : !n ? 'Bem-vindos ao arraial! Entrem com o telemóvel.' : n === 1 ? `${jogadores[0].nome} já cá está. Quem vem a seguir?`
-    : n >= 8 ? 'Casa cheia! Bora começar.' : boca([`Já cá estão ${n}. Quem falta chegar?`, `${n} no arraial! Ainda cabem mais ${8 - n}.`, `Somos ${n}. Chamem a vizinha!`], n);
   app.innerHTML = `<div class="tv">
     <span class="pilula aviso-som" id="aviso-som" hidden>Sem som: carrega em OK no comando da TV</span>
     <div class="lobby">
@@ -923,7 +1001,7 @@ function tvLobby() {
         <div class="lobby-link"><span class="suave">Lê o código com a câmara ou vai a</span><br><b>${esc(`${location.host}${location.pathname}`.replace(/\/$/, ''))}</b></div><div class="creditos">Voz gerada com elevenlabs.io</div>
       </div>
       <div class="lobby-dir">
-        <div class="apres">${apres()}<div class="balao">${esc(frase)}</div></div>
+        <div class="apres">${apres()}<div class="balao" id="apres-frase">${esc(fraseTV())}</div></div>
         <div class="desfile">${jogadores.map((j, i) => `<div class="vaga cheia ${j.ausente ? 'fora' : ''}" data-jid="l-${j.id}" style="--i:${i}">${figura(j.cor, 'var(--fig)')}${j.ausente ? BIFANA_FORA : ''}<span class="nome">${esc(j.nome)}</span></div>`).join('')}${livres.map((c, i) => `<div class="vaga" style="--i:${i + n}">${figura(c, 'var(--fig)', 'sombra')}</div>`).join('')}</div>
         <div class="definicoes">
           <span class="rotulo">Duração</span>
@@ -933,7 +1011,7 @@ function tvLobby() {
           <span class="rotulo">Ecrã</span>
           <div class="duracoes"><button data-acao="opcao-tv" data-v="carrega.voz" class="${opcaoTV('carrega.voz', true) ? 'ativa' : ''}">Voz do apresentador</button><button data-acao="opcao-tv" data-v="carrega.musica" class="${opcaoTV('carrega.musica', true) ? 'ativa' : ''}">Música do arraial</button><button data-acao="opcao-tv" data-v="carrega.3d" class="${quer3D() ? 'ativa' : ''}">Minijogos 3D${palco?.ritmo && palco.modo === '3d' ? ` · ${palco.ritmo}/s` : ''}</button></div>
           <span class="rotulo">Extras</span>
-          <div class="duracoes"><button data-acao="minijogos" data-v="${sala.minijogos === false ? 1 : 0}" class="${sala.minijogos !== false ? 'ativa' : ''}">Minijogos</button><button data-acao="casa-abrir">Perguntas da casa${local.casa ? ` (${local.casa.length})` : ''}</button><button data-acao="distancia" class="${sala.distancia ? 'ativa' : ''}">Jogar à distância</button></div>
+          <div class="duracoes"><button data-acao="minijogos" data-v="${sala.minijogos === false ? 1 : 0}" class="${sala.minijogos !== false ? 'ativa' : ''}">Minijogos</button><button data-acao="casa-abrir">Perguntas da casa${local.casa ? ` (${local.casa.length})` : ''}</button><button data-acao="distancia" class="${sala.distancia ? 'ativa' : ''}">Jogar à distância</button><button data-acao="opcao-tv" data-v="carrega.graca" class="${opcaoTV('carrega.graca', true) ? 'ativa' : ''}">Piadas</button></div>
         </div>
         <div class="lobby-comecar"><button class="botao comecar" data-acao="comecar" ${n ? '' : 'disabled'}>Começar a festa</button>
           ${chefe ? `<span class="suave"><b>${esc(chefe.nome)}</b> também pode começar no telemóvel.</span>` : ''}</div>
@@ -1008,9 +1086,11 @@ function fraseApres() {
     if (e.tipo === 'baile' && local.semMusica === sala.seq) return 'Esta música não quis tocar. Passamos à próxima!';
     if (e.tipo === 'baile' && !e.ultimo_erro) return 'Música, maestro! Quem a conhecer, carrega!';
     if (e.tipo === 'risca' && !e.ultimo_erro) return 'O que é que estou a desenhar? Quem souber, carrega!';
+    if (e.ultimo_erro && dedoRapido(e)) return `${nomeDe(e.ultimo_erro.jogador)}! ${BOCAS[dedoRapido(e)]}`;
     if (e.ultimo_erro) return boca([`Errado! ${nomeDe(e.ultimo_erro.jogador)} fica de fora. Mais alguém?`, `Nem perto, ${nomeDe(e.ultimo_erro.jogador)}. Quem é que salva isto?`, `Ai, ${nomeDe(e.ultimo_erro.jogador)}… Quem sabe mesmo?`]);
     return 'Quem souber, carrega!';
   }
+  const g = gracaDoResultado(); if (g && e.tipo !== 'sardinha' && !e.pregador && !e.ladrao) return (g.id ? `${nomeDe(g.id)}! ` : '') + BOCAS[g.k];
   if (e.vencedor) return boca([`${nomeDe(e.vencedor)} acertou! Mais 200 para a conta.`, `Certo! ${nomeDe(e.vencedor)} anda a estudar às escondidas.`, `É isso mesmo! 200 pontos para ${nomeDe(e.vencedor)}.`]);
   if (e.tipo === 'sardinha') {
     if (e.queimou) return `A sardinha queimou na mão de ${nomeDe(e.queimou)}! Menos 300.`;
@@ -1063,7 +1143,7 @@ function tvJogo() {
   const tipo = TIPOS[e.tipo] || TIPOS.aquecimento;
   const t = agora();
   const topo = topoTV(`${emblema(e.tipo, 'mini')}RONDA ${sala.ronda + 1} · ${tipo.nome.toUpperCase()}`, `Pergunta ${sala.pergunta_n} de ${ronda.n || '?'}`, sala.fase === 'resultado' && !porEscolher(e));
-  const palcoApres = () => `<div class="apres-palco"><div class="balao" id="apres-frase">${esc(fraseApres())}</div>${apres()}</div>`;
+  const palcoApres = () => `<div class="apres-palco"><div class="balao" id="apres-frase">${esc(fraseTV())}</div>${apres()}</div>`;
   const pergunta = (txt, id = '') => { const n = String(id ? sala.pergunta?.texto : txt || '').length; return `<h2 class="pergunta ${n <= 42 ? 'curta' : n > 95 ? 'longa' : ''}" ${id ? `id="${id}"` : ''}>${esc(txt)}</h2>`; };
   const rodape = e.tipo === 'pau_de_sebo' && !(e.intro && agora() < sala.abre_em) ? mastros(e.respondente) : jogadoresTV(e.respondente);
 
@@ -1558,7 +1638,7 @@ function tvMinijogo() {
   const m = MJ[e.mj] || { nome: 'Minijogo' };
   const res = [...(e.mj_res || [])].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99));
   app.innerHTML = `<div class="tv">${topoTV(`BARRACA · ${esc(m.nome.toUpperCase())}`, 'Voltinha à feira', true, 'var(--vermelho)')}<div class="ecra-centro mj"><div class="res-mj ${res.length > 5 ? 'muitos' : ''}"><div class="cartao"><span class="rotulo">${esc(m.nome)}</span>
-    ${res.map((r, k) => { const j = jogadores.find((y) => y.id === r.id); return `<div class="linha-mj ${r.pts ? 'ganhou' : ''}" style="--i:${k}"><span class="medalha m${r.pts ? r.pos : 0}">${r.pos ?? ''}</span>${j ? avatar(j.cor, 'var(--av)', humorDe(j.id)) : '<span></span>'}<span class="nome">${esc(nomeDe(r.id))}</span><span class="suave det">${esc(r.d || '')}</span><span class="pts" style="color:${r.pts ? 'var(--verde)' : 'var(--suave)'}">${r.pts ? '+' + r.pts : '—'}</span></div>`; }).join('') || '<p class="suave">Ninguém jogou desta vez.</p>'}</div></div></div>${jogadoresTV()}${pausaTV()}</div>`;
+    ${res.map((r, k) => { const j = jogadores.find((y) => y.id === r.id); return `<div class="linha-mj ${r.pts ? 'ganhou' : ''}" style="--i:${k}"><span class="medalha m${r.pts ? r.pos : 0}">${r.pos ?? ''}</span>${j ? avatar(j.cor, 'var(--av)', humorDe(j.id)) : '<span></span>'}<span class="nome">${esc(nomeDe(r.id))}</span><span class="suave det">${esc(r.d || '')}</span><span class="pts" style="color:${r.pts ? 'var(--verde)' : 'var(--suave)'}">${r.pts ? '+' + r.pts : '—'}</span></div>`; }).join('') || '<p class="suave">Ninguém jogou desta vez.</p>'}</div></div>${balaoExtra()}</div>${jogadoresTV()}${pausaTV()}</div>`;
 }
 
 // ----- Telemóvel -----
@@ -2219,7 +2299,7 @@ async function arrancar() {
   subscrever();
   await recarregar();
   if (modo === 'tv') { manterAceso(); try { ctx(); } catch {} }
-  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else { vigiaTV(); telMjTick(); } vozTick(); somDoRespondente(); musicaTick(); }, 100);
+  setInterval(() => { tvConduzir(); atualizarTempos(); prepararExtra(); controlarAudio(); if (modo === 'tv') { if (palco?.fase && sala?.fase !== 'minijogo') palco.fecha(); aquecePalco(); } else { vigiaTV(); telMjTick(); } vozTick(); piadaTick(); somDoRespondente(); musicaTick(); }, 100);
   darSinal(true);
   if (modo === 'tv') setTimeout(() => abrirPalco()?.then((p) => p?.preparar()), 2500);
   setInterval(() => { darSinal(); canaisDaTV(); }, 1000);

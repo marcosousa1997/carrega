@@ -1,7 +1,7 @@
 // Versão simples (sem 3D) dos minijogos, para ecrãs que não aguentem a cena 3D. Desenha num canvas de 960×540.
-import { J } from './regras.js?v=41';
-import { desenhaPetisco, fotoDe } from './petiscos.js?v=41';
-import * as P from './pinturas.js?v=41';
+import { J } from './regras.js?v=42';
+import { desenhaPetisco, fotoDe } from './petiscos.js?v=42';
+import * as P from './pinturas.js?v=42';
 
 let c; const IMG = {}; const limita = (v, a, b) => Math.max(a, Math.min(b, v)); const acaso = (a, b) => a + Math.random() * (b - a);
 const img = (n, d = 'img/') => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `${d}${n}.webp`; } return IMG[n]; }; const ad = (n) => img(n, 'mj/ad/'); const pronta = (i) => i.complete && i.naturalWidth > 0;

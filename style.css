@@ -460,6 +460,10 @@ img.sard { width: 120px; }
 
 /* Pausa */
 .pausa-tv { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20; background: rgba(14, 12, 40, .86); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.2 * var(--u)); text-align: center; }
+.apres.extra { position: absolute; right: calc(3 * var(--u)); bottom: calc(2.5 * var(--u)); max-width: calc(46 * var(--u)); z-index: 2; text-align: left; }
+.apres.extra[hidden] { display: none; }
+.apres.extra .balao { font-size: calc(1.8 * var(--u)); color: var(--noite); border-radius: calc(1.3 * var(--u)) calc(1.3 * var(--u)) calc(1.3 * var(--u)) calc(.3 * var(--u)); text-wrap: balance; }
+.ecra-centro.mj .apres.extra { bottom: calc(8 * var(--u)); }
 .pausa-tv h2 { font-family: var(--titulo); font-weight: 800; font-size: calc(6 * var(--u)); margin: 0; }
 .pausa-tv p { margin: 0; font-size: calc(2 * var(--u)); color: var(--suave); }
 .pausa-bifana { width: calc(20 * var(--u)); height: auto; }

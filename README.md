@@ -19,6 +19,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 ## Extras
 
 - **Perguntas da casa**: no lobby, o anfitrião escreve perguntas sobre o grupo (até 40); saem nas rondas de quatro opções.
+- **Piadas** (`piadas.js`): o apresentador conta uma piada no fim das rondas ímpares, no lobby e na pausa, e mete-se com quem vai à frente, atrás, falha depressa demais ou acerta três seguidas. Cada piada só volta depois de todas terem sido contadas. Sem gravação em `voz/`, aparecem só no balão. Desligam-se no lobby.
 - **Jogar à distância**: os telemóveis mostram também a pergunta, para quem joga por videochamada.
 - **Voz do apresentador** e **música do arraial** no ecrã principal (desligam-se no lobby).
 - **Campainha física** com ESP32: ver `extras/esp32-campainha`.
