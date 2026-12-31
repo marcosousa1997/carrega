@@ -14,6 +14,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 
 - No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.
 - **Jornal do Ano**: o que aconteceu em 2026, em Portugal e no mundo (perguntas com `formato = 'atual'`, em `supabase/026_jornal_do_ano.sql`). Sai sempre na partida normal e na longa, e metade das vezes na curta. Certo vale 200; o primeiro a acertar leva 300.
+- O **Dedo Rápido**, o **Carteirista** e a **Rifa** são sorteados do mesmo saco das rondas doidas (2 na partida normal, 5 na longa, nenhuma ou 1 na curta), sem repetir.
 - Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (só se lê o que a luz da vela apanha).
 - Nas barracas, um minijogo a cada duas rondas (2 na partida curta, 3 na normal e 5 na longa): **Carrinhos de Choque**, **Estrado a Cair**, **Cinco na Grelha** e **Corta ao Meio**. (Foguete na Mão, Salto à Fogueira e Malha saíram do sorteio; o código continua em `mj/`.) O primeiro ganha 500 pontos e o último zero.
 
