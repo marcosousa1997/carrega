@@ -1,10 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=44';
-import { PIADAS, REMATE, BOCAS } from './piadas.js?v=44';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=44';
+import * as voz from './voz.js?v=45';
+import { PIADAS, REMATE, BOCAS } from './piadas.js?v=45';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=45';
 
-const VERSAO = 44;
+const VERSAO = 45;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -44,6 +44,7 @@ const TIPOS = {
   sardinha: { nome: 'Sardinha a Escaldar', curto: 'Sardinha', regra: 'A sardinha anda de mão em mão: quem a tem responde e, se acertar, atira-a a quem quiser. Queima a uma hora secreta e custa 300 pontos a quem a tiver.' },
   rifa: { nome: 'Rifa', regra: 'Primeiro só se vê o tema. Comprem rifas com os vossos pontos e depois respondam: acertar dá o que jogaram, errar tira.' },
   partida: { nome: 'Partida', regra: 'Certo vale 200. Quem acertar mais depressa prega uma partida a alguém na pergunta seguinte: troca-lhe os botões ou tapa-lhe uma opção.' },
+  jornal: { nome: 'Jornal do Ano', curto: 'Jornal', regra: 'O que aconteceu em 2026, em Portugal e no mundo. Todos respondem: certo vale 200 e quem der a notícia primeiro leva 300.' },
   a_olho: { nome: 'A Olho', regra: 'Perguntas de números. Escrevam um palpite: os três mais perto ganham 300, 200 e 100, e quem acertar em cheio leva 500.' },
   procissao: { nome: 'Procissão', regra: 'Ponham as 4 coisas pela ordem certa, tocando-lhes por ordem no telemóvel. Os certos ganham 500, 400, 300… pela rapidez.' },
   baile: { nome: 'Baile', regra: 'A banda do palco toca um bocadinho de uma música. Quem a reconhecer carrega e escolhe qual é. Certo vale 200; errado tira 100.' },
@@ -62,6 +63,7 @@ const PASSOS = {
   sardinha: ['Só responde quem tem a sardinha na mão.', 'Se acertar, ganha 100 e atira-a a outra pessoa.', 'A sardinha queima a uma hora secreta. Quem a tiver perde 300.'],
   rifa: ['Primeiro só vês o tema da pergunta.', 'Aposta os pontos que quiseres.', 'Se acertares, ganhas o que apostaste. Se errares, perdes.'],
   partida: ['Todos respondem. Certo vale 200.', 'Quem acertar mais depressa prega uma partida a alguém.', 'Na pergunta seguinte, a vítima fica com os botões trocados ou uma opção tapada.'],
+  jornal: ['As notícias de 2026, em Portugal e no mundo.', 'Todos respondem no telemóvel. Certo vale 200.', 'Quem der a notícia primeiro leva 300. Errar não tira nada.'],
   a_olho: ['A resposta é um número. Escreve o teu palpite.', 'Os três mais perto ganham 300, 200 e 100.', 'Quem acertar em cheio leva 500.'],
   procissao: ['Aparecem quatro coisas fora de ordem.', 'Toca-lhes no telemóvel pela ordem certa.', 'O primeiro a acertar ganha 500, o segundo 400, o terceiro 300…'],
   baile: ['A TV toca um bocadinho de uma música.', 'Quem a reconhecer carrega na campainha e escolhe qual é, em 4 segundos.', 'Certo dá 200. Errado tira 100.'],
@@ -1079,6 +1081,7 @@ function fraseApres() {
     if (e.tipo === 'rifa' && t < e.pergunta_em) return 'Comprem as vossas rifas! Quem arrisca mais?';
     if (e.tipo === 'a_olho') return boca(['A olho, como a minha avó media o arroz.', 'Atirem um número. O mais perto leva a taça.', 'Ninguém sabe ao certo. Arrisquem!']);
     if (e.tipo === 'procissao') return boca(['Ponham a procissão em ordem! O andor não espera.', 'Um de cada vez e sem empurrar, que isto é uma procissão.']);
+    if (e.tipo === 'jornal' && !e.respondidos) return boca(['Última hora! Quem é que andou atento este ano?', 'Notícia fresquinha! Quem a dá primeiro?', 'Quem só leu os títulos, arrisque!']);
     if (e.tipo === 'diz_que_diz') return `Diz que diz… quem arrisca agora leva ${palavrasDQD(sala.pergunta?.texto, t).vale}.`;
     if (e.tipo === 'desfolhada') return `As opções estão a cair. Agora vale ${valeDesfolhada(t)}.`;
     if (TODOS(e.tipo)) return bocaEspera(e.respondidos || 0, eleg);
