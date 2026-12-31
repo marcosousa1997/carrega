@@ -14,7 +14,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 
 - No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.
 - **Jornal do Ano**: o que aconteceu em 2026, em Portugal e no mundo (perguntas com `formato = 'atual'`, em `supabase/026_jornal_do_ano.sql`). Sai sempre na partida normal e na longa, e metade das vezes na curta. Certo vale 200; o primeiro a acertar leva 300.
-- Fixas em todas as partidas: Aquecimento, Baile, Jornal (na curta só metade das vezes) e Final. As outras 12 (Campainha, Sardinha, Dedo Rápido, Carteirista, Rifa e as sete doidas) saem do mesmo sorteio, sem repetir: 4 na partida normal, 7 na longa e 1 ou 2 na curta.
+- Fixas em todas as partidas: Aquecimento, Baile, Jornal (na curta só metade das vezes) e Final. As outras 12 (Campainha, Sardinha, Dedo Rápido, Carteirista, Rifa e as sete doidas) saem do mesmo sorteio, sem repetir: 4 na partida normal, 7 na longa e 1 ou 2 na curta. Com os minijogos desligados, entra mais uma sorteada, de 3 perguntas, no lugar de cada um (11, 16 e 7 rondas).
 - Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (só se lê o que a luz da vela apanha).
 - Nas barracas, um minijogo a cada duas rondas (2 na partida curta, 3 na normal e 5 na longa): **Carrinhos de Choque**, **Estrado a Cair**, **Cinco na Grelha** e **Corta ao Meio**. (Foguete na Mão, Salto à Fogueira e Malha saíram do sorteio; o código continua em `mj/`.) O primeiro ganha 500 pontos e o último zero.
 

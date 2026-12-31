@@ -1,10 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=45';
-import { PIADAS, REMATE, BOCAS } from './piadas.js?v=45';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=45';
+import * as voz from './voz.js?v=46';
+import { PIADAS, REMATE, BOCAS } from './piadas.js?v=46';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=46';
 
-const VERSAO = 45;
+const VERSAO = 46;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -1007,7 +1007,7 @@ function tvLobby() {
         <div class="desfile">${jogadores.map((j, i) => `<div class="vaga cheia ${j.ausente ? 'fora' : ''}" data-jid="l-${j.id}" style="--i:${i}">${figura(j.cor, 'var(--fig)')}${j.ausente ? BIFANA_FORA : ''}<span class="nome">${esc(j.nome)}</span></div>`).join('')}${livres.map((c, i) => `<div class="vaga" style="--i:${i + n}">${figura(c, 'var(--fig)', 'sombra')}</div>`).join('')}</div>
         <div class="definicoes">
           <span class="rotulo">Duração</span>
-          <div class="duracoes">${[['curta', 'Curta · 5 rondas'], ['normal', 'Normal · 8'], ['longa', 'Longa · 11']].map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}</div>
+          <div class="duracoes">${(sala.minijogos === false ? [['curta', 'Curta · 7 rondas'], ['normal', 'Normal · 11'], ['longa', 'Longa · 16']] : [['curta', 'Curta · 5 rondas'], ['normal', 'Normal · 8'], ['longa', 'Longa · 11']]).map(([k, t]) => `<button data-acao="duracao" data-v="${k}" class="${dur === k ? 'ativa' : ''}">${t}</button>`).join('')}</div>
           ${sala.nivel ? `<span class="rotulo">Perguntas</span>
           <div class="duracoes">${[['facil', 'Fáceis'], ['normal', 'Normais'], ['dificil', 'Difíceis']].map(([k, t]) => `<button data-acao="nivel" data-v="${k}" class="${sala.nivel === k ? 'ativa' : ''}">${t}</button>`).join('')}</div>` : ''}
           <span class="rotulo">Ecrã</span>
