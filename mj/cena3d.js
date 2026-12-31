@@ -1,9 +1,9 @@
 // Cenários 3D dos minijogos. Só desenha: o que se passa vem de regras.js.
 import * as T from './three.module.min.js';
-import { J } from './regras.js?v=43';
-import { contorno, fotoDe, pinta, PETISCOS } from './petiscos.js?v=43';
-import * as P from './pinturas.js?v=43';
-import { ALTURA, buscar, criar, mexer, tingir } from './personagens.js?v=43';
+import { J } from './regras.js?v=44';
+import { contorno, fotoDe, pinta, PETISCOS } from './petiscos.js?v=44';
+import * as P from './pinturas.js?v=44';
+import { ALTURA, buscar, criar, mexer, tingir } from './personagens.js?v=44';
 
 const lim = (v, a, b) => Math.max(a, Math.min(b, v)); const ac = (a, b) => a + Math.random() * (b - a); const mistura = (a, b, k) => a + (b - a) * k;
 const CORES = ['#FFD45A', '#FF6B5E', '#5ED39A', '#6FA8FF', '#FF7EB6', '#FF9F4A'];
@@ -202,7 +202,7 @@ export function criar3D(canvas, forte, degrau0 = 0) {
     modo: '3d', get morto() { return morto; }, get nivel() { return degrau; }, get linhas() { return canvas.height; },
     abre(id) { limpa(grupo); for (const k of ['fl', 'caiu']) delete C3[id][k]; feira.position.set(0, 0, 0); agora = C3[id]; feira.userData.fios.visible = ['corte', 'foguete', 'fogueira'].includes(id); part.vida.fill(0); pontos.geometry.attributes.position.array.fill(-999); pontos.geometry.attributes.position.needsUpdate = true; tremor = 0; const c = J.gente.length > 4 && agora.camG ? agora.camG : agora.cam; camPos.set(...c[0]); camAlvo.set(...c[1]); agora.monta(J.jogo); },
     medida(w, h) { W = w; H = h; poe(); },
-    aquece(cores) { for (const c of cores) buscar(J.cabDe(c) || 'azul').catch(() => {}); ad('chamas'); ad('lenha'); for (const n of ['faca3d', 'sardinha', 'bifana', 'fartura', 'manjerico']) tex(n); for (let k = 0; k < 4; k++) fotoDe(k); },
+    aquece(cores) { for (const c of cores) buscar(J.cabDe(c) || 'azul').catch(() => {}); for (const n of ['faca3d', 'sardinha', 'bifana', 'fartura', 'manjerico']) tex(n); for (let k = 0; k < 4; k++) fotoDe(k); },
     // enquanto a regra está no ecrã, a cena encolhe para cima do cartão
     afasta(s) { if (recuo !== s) { recuo = s; poe(); } },
     // baixa a qualidade; devolve falso quando já não há por onde baixar

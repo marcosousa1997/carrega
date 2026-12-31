@@ -1,7 +1,7 @@
 // Versão simples (sem 3D) dos minijogos, para ecrãs que não aguentem a cena 3D. Desenha num canvas de 960×540.
-import { J } from './regras.js?v=43';
-import { desenhaPetisco, fotoDe } from './petiscos.js?v=43';
-import * as P from './pinturas.js?v=43';
+import { J } from './regras.js?v=44';
+import { desenhaPetisco, fotoDe } from './petiscos.js?v=44';
+import * as P from './pinturas.js?v=44';
 
 let c; const IMG = {}; const limita = (v, a, b) => Math.max(a, Math.min(b, v)); const acaso = (a, b) => a + Math.random() * (b - a);
 const img = (n, d = 'img/') => { if (!IMG[n]) { IMG[n] = new Image(); IMG[n].src = `${d}${n}.webp`; } return IMG[n]; }; const ad = (n) => img(n, 'mj/ad/'); const pronta = (i) => i.complete && i.naturalWidth > 0;
@@ -69,7 +69,7 @@ const D = {
   },
 };
 export function criar2D(canvas) {
-  c = canvas.getContext('2d'); for (const n of ['chamas', 'lenha', 'pino', 'pum']) ad(n); for (const n of ['faca3d', 'foguete3d', 'tabua', 'sardinha', 'bifana', 'fartura', 'manjerico']) img(n); for (let k = 0; k < 4; k++) fotoDe(k);
+  c = canvas.getContext('2d'); for (const n of ['faca3d', 'tabua', 'sardinha', 'bifana', 'fartura', 'manjerico']) img(n); for (let k = 0; k < 4; k++) fotoDe(k);
   let teto = 1920; let larg = 960; const poe = () => { canvas.width = Math.min(teto, Math.round(larg)); canvas.height = Math.round(canvas.width * 9 / 16); c.imageSmoothingQuality = 'high'; };
   // w: largura em pontos reais do ecrã. menos(): num ecrã lento desenha com menos pontos, mas nunca abaixo de 1280
   return { modo: '2d', abre() {}, afasta() {}, medida(w) { larg = w; poe(); }, menos() { if (teto <= 1280 || larg <= 1280) return false; teto = teto > 1600 ? 1600 : 1280; poe(); return true; }, quadro(id, t) { c.setTransform(canvas.width / 960, 0, 0, canvas.height / 540, 0, 0); D[id]?.(J.jogo, t); }, larga() {} };

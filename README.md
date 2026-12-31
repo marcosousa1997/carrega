@@ -14,7 +14,7 @@ Se alguém sair, ao fim de 20 segundos sem sinal do telemóvel aparece como «fo
 
 - No palco: **Aquecimento**, **Campainha**, **Dedo Rápido**, **Carteirista**, **Sardinha a Escaldar**, **Rifa**, o **Baile** (excertos de 30 s do Deezer, pedidos pela função `carrega-musica`) e a **Final do Pau de Sebo**.
 - Rondas doidas sorteadas por partida: **Partida**, **A Olho**, **Procissão**, **Risca e Rabisca**, **Diz que Diz**, **Desfolhada** e **Falta de Luz** (só se lê o que a luz da vela apanha).
-- Nas barracas, um minijogo a cada duas rondas (2 na partida curta, 3 na normal e 5 na longa): **Carrinhos de Choque**, **Estrado a Cair**, **Cinco na Grelha**, **Corta ao Meio**, **Foguete na Mão**, **Salto à Fogueira** e **Malha**. O primeiro ganha 500 pontos e o último zero.
+- Nas barracas, um minijogo a cada duas rondas (2 na partida curta, 3 na normal e 5 na longa): **Carrinhos de Choque**, **Estrado a Cair**, **Cinco na Grelha** e **Corta ao Meio**. (Foguete na Mão, Salto à Fogueira e Malha saíram do sorteio; o código continua em `mj/`.) O primeiro ganha 500 pontos e o último zero.
 
 ## Extras
 

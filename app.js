@@ -1,10 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { DESENHOS } from './desenhos.js?v=4';
-import * as voz from './voz.js?v=43';
-import { PIADAS, REMATE, BOCAS } from './piadas.js?v=43';
-import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=43';
+import * as voz from './voz.js?v=44';
+import { PIADAS, REMATE, BOCAS } from './piadas.js?v=44';
+import { dedo, htmlComando, ligar, cortou, preparar as prepararComando } from './mj/comando.js?v=44';
 
-const VERSAO = 43;
+const VERSAO = 44;
 // Unidade de tamanho da TV: 1% da largura num ecrã 16:9, ou menos se a altura não chegar
 // (os navegadores das TVs mostram muitas vezes uma barra de endereço). Assim nada fica cortado.
 const medirEcra = () => document.documentElement.style.setProperty('--u', `${Math.min(innerWidth / 100, innerHeight / 56.25).toFixed(3)}px`);
@@ -1569,9 +1569,6 @@ const MJ = {
   estrado: { curto: 'Estrado', nome: 'Estrado a Cair', regra: 'As tábuas que pisam caem. Ganha o último de pé!', gesto: 'Arrasta o dedo para virar.', painel: { b: 'volante', s: 'Arrasta para onde queres virar.' } },
   grelha: { curto: 'Grelha', nome: 'Cinco na Grelha', regra: 'Carreguem quando houver exatamente 5 iguais!', gesto: 'O primeiro ganha 1 ponto. Quem se enganar perde 1.', painel: { b: 'toca', t: 'CINCO!', s: 'Carrega quando houver exatamente 5 iguais.' } },
   corte: { curto: 'Corte', nome: 'Corta ao Meio', regra: 'Cortem cada petisco em duas metades iguais!', gesto: 'Um toque corta. São 3 petiscos.', painel: { b: 'corte', t: 'CORTA!', s: 'Corta quando a faca estiver a meio.' } },
-  foguete: { curto: 'Foguete', nome: 'Foguete na Mão', regra: 'Atirem-no o mais tarde que puderem, antes do PUM!', gesto: 'Um toque atira. No vermelho pode rebentar a qualquer momento.', painel: { b: 'toca', t: 'ATIRA!', s: 'Aguenta… mas não demais.' } },
-  fogueira: { curto: 'Fogueira', nome: 'Salto à Fogueira', regra: 'Saltem as chamas! À segunda queimadela ficam de fora.', gesto: 'Um toque salta. Quem sair pode soprar para tramar os outros.', painel: { b: 'toca', t: 'SALTA!', s: 'Salta quando a chama chegar aos pés.' } },
-  malha: { curto: 'Malha', nome: 'Malha', regra: 'Fiquem mais perto do pino do que os outros!', gesto: 'Puxa para trás e larga. São 3 lançamentos.', painel: { b: 'pista', s: 'Puxa para trás e larga.' } },
 };
 
 let palco = null; let aAbrirPalco = null;
